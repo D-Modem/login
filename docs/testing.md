@@ -28,6 +28,17 @@
   users file, the other lines and notes must stay. On a call, it tests a
   wrong current password, the rules for the new password, the change,
   the next login with the new password, and a guest.
+- It tests `dmodem-login -init-db` with SQLite. It makes the `users`
+  table, the first user and the `[groups] sysops` entry. A second run
+  must not change them. Then the sample queries must operate on the
+  table: login, signup, a pending account and password change.
+- To also test `-init-db` with a real server, set these variables to an
+  empty database. If a variable is not set, the test skips that server.
+  The test removes the `users` table of that database.
+  - `DMODEM_TEST_POSTGRES_DSN`, for example
+    `postgres://modem:secret@127.0.0.1/test?sslmode=disable`.
+  - `DMODEM_TEST_MYSQL_DSN`, for example
+    `modem:secret@tcp(127.0.0.1:3306)/test`.
 - It tests the auth socket: correct and wrong passwords, unknown,
   malformed and locked users, `allow_users` and its settings.
 - It tests AutoPPP with the real `dmodem-login.so`. A stand-in for pppd

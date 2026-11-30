@@ -35,6 +35,67 @@ A login with an unknown user takes the same time as a login with a known
 user. dmodem-login hangs up the call after `attempts` tries or after
 `login_timeout`.
 
+## Make the SQL database
+
+dmodem-login can make the `users` table for the `[sql]` backend. The
+table agrees with the sample queries in `dmodem-login.conf.sample`.
+Do these steps:
+
+1. Make the database and a database user. Give the database user the
+   permission to make tables in that database. For SQLite, you do not
+   have to do this step.
+2. Set `driver` and `dsn` in `[sql]`. Also set `query`. dmodem-login
+   does not start without it.
+3. Run this command:
+
+   ```
+   dmodem-login -config /etc/asterisk/dmodem-login.conf -init-db
+   ```
+
+4. To add the first user at the same time, also give `-init-user`.
+   dmodem-login reads the password from the terminal two times (or one
+   line from standard input). Add `-sysop` to also put the user in
+   `[groups] sysops` in the configuration file:
+
+   ```
+   dmodem-login -config /etc/asterisk/dmodem-login.conf -init-db -init-user sydney -sysop
+   ```
+
+It is safe to run the command again:
+
+- If the `users` table is there, dmodem-login does not change it.
+- If the table has the user, dmodem-login does not change the row or
+  the password.
+- If `[groups] sysops` has the user, dmodem-login does not change the
+  configuration file.
+
+For SQLite, dmodem-login also makes the directory of the database file.
+
+### The `users` table
+
+| Column | MySQL/MariaDB | PostgreSQL | SQLite | Content |
+|---|---|---|---|---|
+| `username` | `VARCHAR(64)`, primary key | `VARCHAR(64)`, primary key | `TEXT`, primary key | The user name. |
+| `password` | `VARCHAR(255)` | `TEXT` | `TEXT` | The stored password. `-init-user` and the sample queries write a bcrypt hash. |
+| `enabled` | `TINYINT`, default 1 | `SMALLINT`, default 1 | `INTEGER`, default 1 | 1: the user can log in. 0: the account is locked (for example, a pending signup). |
+| `note` | `VARCHAR(255)`, default empty | `TEXT`, default empty | `TEXT`, default empty | A note. `-init-user` writes `init-db`. A signup with `note` in `insert_args` writes `signup DATE CALLERID`. |
+
+The default queries use this table:
+
+```
+query = SELECT password FROM users WHERE username = ? AND enabled = 1
+update_query = UPDATE users SET password = ? WHERE username = ?
+insert_query = INSERT INTO users (username, password, enabled) VALUES (?, ?, 1 - ?)
+insert_args = user password pending
+exists_query = SELECT 1 FROM users WHERE username = ?
+delete_query = DELETE FROM users WHERE username = ?
+```
+
+For PostgreSQL, use `$1`, `$2` and `$3` in place of `?`.
+
+You can use a different table. Then make it yourself, and change the
+queries to agree with it. `-init-db` makes only the `users` table above.
+
 ## System accounts (PAM)
 
 

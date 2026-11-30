@@ -53,10 +53,16 @@ func main() {
 	authdFlag := flag.Bool("authd", false, "answer the [authd] auth socket alone (with -serve it is answered too)")
 	ldapdFlag := flag.Bool("ldapd", false, "answer the [ldapd] LDAP provider alone (with -serve it is answered too)")
 	setupFlag := flag.Bool("setup", false, "change the configuration on a full screen (the sysop's setup)")
+	initDB := flag.Bool("init-db", false, "make the users table in the [sql] database if it is not there, and exit")
+	initUser := flag.String("init-user", "", "with -init-db: add this `user` (a password is read) if the table does not have it")
+	initSysop := flag.Bool("sysop", false, "with -init-user: also add the user to [groups] sysops in the configuration file")
 	flag.Parse()
 
 	if *hash {
 		os.Exit(printHash())
+	}
+	if *initDB || *initUser != "" || *initSysop {
+		os.Exit(runInitDB(*config, *initDB, *initUser, *initSysop))
 	}
 	if *setupFlag {
 		// before the file is loaded: the setup is how one that does not
@@ -163,31 +169,34 @@ func openLog(dest string) error {
 // printHash: -hash: a password read (without echo on a terminal) and
 // its bcrypt hash printed; the exit status
 func printHash() int {
-	fmt.Fprint(os.Stderr, "Password: ")
-	var pw []byte
-	var err error
-	if xterm.IsTerminal(int(os.Stdin.Fd())) {
-		pw, err = xterm.ReadPassword(int(os.Stdin.Fd()))
-		fmt.Fprintln(os.Stderr)
-	} else {
-		var line string
-		line, err = bufio.NewReader(os.Stdin).ReadString('\n')
-		if err == io.EOF && line != "" {
-			err = nil
-		}
-		pw = []byte(strings.TrimRight(line, "\r\n"))
-	}
+	pw, err := readPassword("Password: ")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "dmodem-login:", err)
 		return 1
 	}
-	h, err := bcrypt.GenerateFromPassword(pw, bcrypt.DefaultCost)
+	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "dmodem-login:", err)
 		return 1
 	}
 	fmt.Println(string(h))
 	return 0
+}
+
+// readPassword: prompt on stderr, then a password from stdin: without
+// echo on a terminal, else the first line
+func readPassword(prompt string) (string, error) {
+	fmt.Fprint(os.Stderr, prompt)
+	if xterm.IsTerminal(int(os.Stdin.Fd())) {
+		pw, err := xterm.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Fprintln(os.Stderr)
+		return string(pw), err
+	}
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err == io.EOF && line != "" {
+		err = nil
+	}
+	return strings.TrimRight(line, "\r\n"), err
 }
 
 // the call: who and where from, for the log
