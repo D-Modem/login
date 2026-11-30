@@ -175,7 +175,7 @@ system: the accounts of this machine, by PAM: the auth and account stacks of pam
 
 ## `[sql]`
 
-SQL: query gets args (user, password, in that order of placeholders) and returns one column: the stored password, checked as hash says (auto: by its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none: any row means the login is right (the query checks the password itself)
+SQL: query gets args (user, password, in that order of placeholders) and returns one column: the stored password, checked as hash says (auto: by its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none: any row means the login is right (the query checks the password itself). dmodem-login -init-db makes the users table that these queries use (username, password, enabled, note), and -init-user its first user.
 
 | key | sample | what it does |
 |---|---|---|
