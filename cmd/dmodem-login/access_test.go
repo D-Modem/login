@@ -203,6 +203,23 @@ func TestUsage(t *testing.T) {
 	}
 }
 
+// TestUsageAnyCase: the names ALICE and alice share one daily_limit, as
+// the back ends that match names in any case log both in as one account
+func TestUsageAnyCase(t *testing.T) {
+	dir := t.TempDir()
+	s := &settings{limits: limitSettings{dailyLimit: 10 * time.Minute, stateDir: dir}}
+	now := time.Date(2026, 10, 13, 12, 0, 0, 0, time.Local)
+	addUsage(dir, "alice", "2026-10-13", 10*time.Minute)
+	for _, name := range []string{"alice", "Alice", "ALICE"} {
+		if _, err := newLimiter(s, &session{User: name, Auth: "sql"}, now); !errors.Is(err, errTimeLimit) {
+			t.Errorf("%s: %v (want no time left)", name, err)
+		}
+	}
+	if d, _ := usedToday(dir, "aLiCe", "2026-10-13"); d != 10*time.Minute {
+		t.Errorf("used %v", d)
+	}
+}
+
 // callAs: dmodem-login on a pty with these call details
 func callAs(t *testing.T, bin, conf string, env ...string) (*caller, *exec.Cmd) {
 	m, s := testPty(t)

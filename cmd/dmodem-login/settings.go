@@ -55,7 +55,8 @@ type menuItem struct {
 	rloginTerm    string
 	terminal      string
 	runAs         string
-	tty           string // raw, sane
+	keepEnv       []string // run_as: the variables of the environment kept
+	tty           string   // raw, sane
 	password      bool
 	sessionFile   bool
 	after         string // hangup, menu
@@ -335,6 +336,10 @@ func loadItem(name string, sec *config.Section) (*menuItem, error) {
 	it.rloginTerm = sec.Get("rlogin_terminal", "ansi/{baud}")
 	it.terminal = sec.Get("terminal", "ANSI")
 	it.runAs = sec.Get("run_as", "")
+	it.keepEnv = defaultKeepEnv
+	if sec.Has("keep_env") {
+		it.keepEnv = config.Fields(sec.Get("keep_env", ""))
+	}
 	it.tty = strings.ToLower(sec.Get("tty", "raw"))
 	defAfter := "hangup"
 	if m := strings.ToLower(sec.Get("mode", "")); m == "passwd" || m == "callers" || m == "setup" {

@@ -22,11 +22,20 @@ var errTimeLimit = errors.New("time limit")
 
 // A user's use of the day is kept in state_dir/usage/USER: the date and
 // the seconds used, "2026-10-12 1830".  Concurrent calls of a user (or
-// sessions of dmodem-login -serve) add to it under a lock.
+// sessions of dmodem-login -serve) add to it under a lock.  USER is the
+// name in lower case: the BBS's users table, LDAP and most SQL tables
+// match names in any case, so ALICE and alice are one account and have
+// one daily_limit.
+
+// usageKey: the name that keeps a user's usage, the user name in lower
+// case, as the back ends that match names in any case see it
+func usageKey(user string) string {
+	return strings.ToLower(user)
+}
 
 // usagePath: the file of a user's usage today in state_dir
 func usagePath(dir, user string) string {
-	return filepath.Join(dir, "usage", url.PathEscape(user))
+	return filepath.Join(dir, "usage", url.PathEscape(usageKey(user)))
 }
 
 // usedToday: what user has used of day (YYYY-MM-DD)

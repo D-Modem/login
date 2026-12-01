@@ -162,6 +162,27 @@ each unit from its sample in `samples/`, with the paths of `BINDIR` and
 | `dmodem-login-authd.service` | the auth socket alone, for the BBS (refer to [Authentication](authentication.md)) |
 | `dmodem-login-ldapd.service` | the LDAP provider alone (refer to [The LDAP provider](ldap-provider.md)) |
 
+Each sample unit limits its service with the systemd sandbox settings.
+The settings agree with what each service needs:
+
+- `dmodem-login-ldapd.service` runs as the system account
+  `dmodem-login`, not as root. It has only `CAP_NET_BIND_SERVICE`, for the
+  ports 389 and 636. The file system is read-only, except the users file
+  (for password changes). Make the account, and let it read the
+  configuration, before you start the unit. The comments at the start
+  of the unit give the commands. For `auth = system` (pam_unix), the
+  provider must run as root. The comments of the unit tell what to
+  change.
+- `dmodem-login-authd.service` runs as root, but has only the
+  capabilities to read the files of other accounts, to set the group of
+  the socket, and to write audit records. `/usr` and `/etc` are
+  read-only.
+- `dmodem-login.service` (and the unit of FreePBX) runs menu programs as
+  root and as the accounts of callers (`run_as`), and pppd. Thus it keeps
+  setuid programs, `/dev/ppp`, writes to `/etc` and the home directories.
+  It has a private `/tmp`, a read-only `/usr`, and no capabilities that
+  these programs do not use.
+
 `make install` does not replace a unit that is already there. Thus, your
 changes to a unit stay. `make install` does not enable or start a unit.
 Enable only the unit that you use. `dmodem-login -serve` also answers the

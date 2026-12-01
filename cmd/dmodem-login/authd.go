@@ -199,7 +199,7 @@ func answerAuth(s *settings, conn net.Conn) {
 		err = auth.ErrNoUser
 	}
 	if err != nil {
-		logf("auth request from %s: user=%q denied (%v)", who, req.User, err)
+		logf("auth request from %s: user=%s denied (%v)", who, auth.LogName(req.User, err), err)
 		time.Sleep(s.failDelay)
 		reply(authd.Reply{Error: "denied"})
 		return

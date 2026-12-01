@@ -13,6 +13,11 @@
  * The time left becomes pppd's maxconnect.  PAP only: CHAP would need
  * the passwords kept where they can be read back.
  *
+ * The peer gets only the remote address of pppd's options (local:remote,
+ * which [ppp_pool] gives as {ppp_remote}).  Without a remote address, the
+ * peer gets no address.  The privileged option dmodem-login-any-address
+ * lets the peer use each address that pppd's own checks allow.
+ *
  *   plugin dmodem-login.so require-pap refuse-chap refuse-mschap refuse-mschap-v2
  */
 #include <errno.h>
@@ -25,15 +30,21 @@
 #include <unistd.h>
 
 #include <pppd/pppd.h>
+#include <pppd/fsm.h>
+#include <pppd/ipcp.h>
 
 char pppd_version[] = VERSION;
 
 static char *sock_path;
 static int logged_in;
+static bool any_address;
 
 static option_t options[] = {
 	{ .name = "dmodem-login-socket", .type = o_string, .addr = &sock_path,
 	  .description = "dmodem-login's auth socket (default: $DMODEM_LOGIN_AUTH_SOCKET)" },
+	{ .name = "dmodem-login-any-address", .type = o_bool, .addr = &any_address,
+	  .description = "let the peer use an address other than the remote address",
+	  .flags = 1 | OPT_PRIV },
 	{ .name = NULL }
 };
 
@@ -146,13 +157,19 @@ static int auth(char *user, char *passwd, char **msgp,
 	return 1;
 }
 
-/* the peer's address, once logged in: as pppd's options give it (put
-   local:remote on pppd's command line, so that the peer cannot pick
-   one) */
+/* the peer's address: before the login, pppd's own checks (-1); after
+   it, only the remote address of pppd's options (local:remote on pppd's
+   command line), and no address when there is none.  With
+   dmodem-login-any-address, each address (1), as in earlier versions */
 static int address(u_int32_t addr)
 {
-	(void)addr;
-	return logged_in ? 1 : -1;
+	u_int32_t remote = ipcp_wantoptions[0].hisaddr;
+
+	if (!logged_in)
+		return -1;
+	if (any_address)
+		return 1;
+	return remote != 0 && addr == remote;
 }
 
 /* pppd calls this when it loads the plugin: its option, and the PAP and

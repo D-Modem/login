@@ -10,19 +10,26 @@
  *
  *   host dmodem-login.so user password [socket]
  *
- * prints "auth=N maxconnect=N address=N" (and the plugin's log lines).
+ * prints "auth=N maxconnect=N address=N other=N" (and the plugin's log
+ * lines): address is the hook's answer for 10.0.0.2, pppd's remote address
+ * (none when HOST_NO_REMOTE is set), other its answer for 10.0.0.3.
  */
+#include <arpa/inet.h>
 #include <dlfcn.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <pppd/pppd.h>
+#include <pppd/fsm.h>
+#include <pppd/ipcp.h>
 
 int maxconnect;
 int (*pap_check_hook)(void);
 int (*pap_auth_hook)(char *, char *, char **, struct wordlist **, struct wordlist **);
 int (*allowed_address_hook)(u_int32_t);
+ipcp_options ipcp_wantoptions[1];
 static option_t *opts;
 
 /* pppd's add_options: the plugin's options kept */
@@ -69,6 +76,9 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	init();
+	/* local:remote on pppd's command line, in network byte order */
+	if (!getenv("HOST_NO_REMOTE"))
+		ipcp_wantoptions[0].hisaddr = htonl(0x0a000002);
 	if (argc > 4) {
 		/* the dmodem-login-socket option, as pppd sets an o_string */
 		for (option_t *o = opts; o && o->name; o++)
@@ -79,9 +89,10 @@ int main(int argc, char **argv)
 		printf("no PAP\n");
 		return 1;
 	}
-	printf("address before=%d\n", allowed_address_hook(0x0a000002));
+	printf("address before=%d\n", allowed_address_hook(htonl(0x0a000002)));
 	r = pap_auth_hook(argv[2], argv[3], &msg, NULL, NULL);
-	printf("auth=%d maxconnect=%d address=%d\n", r, maxconnect,
-	       allowed_address_hook(0x0a000002));
+	printf("auth=%d maxconnect=%d address=%d other=%d\n", r, maxconnect,
+	       allowed_address_hook(htonl(0x0a000002)),
+	       allowed_address_hook(htonl(0x0a000003)));
 	return 0;
 }

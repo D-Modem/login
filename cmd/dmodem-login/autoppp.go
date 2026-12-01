@@ -175,7 +175,7 @@ func (a *pppAuth) answer(conn net.Conn) {
 	}
 	if err != nil {
 		a.fails++
-		logf("failed PPP login user=%q (%v) %v", req.User, err, sess)
+		logf("failed PPP login user=%s (%v) %v", auth.LogName(req.User, err), err, sess)
 		time.Sleep(s.failDelay)
 		reply(pppReply{Error: "denied"})
 		return
