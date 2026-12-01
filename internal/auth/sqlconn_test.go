@@ -73,19 +73,22 @@ func TestDatabaseDSN(t *testing.T) {
 	}
 }
 
-// TestDatabaseSection: NewSQL takes the database from [database], with
-// a warning when [sql] has driver and dsn too; the users table is made
-// and used in the SQLite file it names
-func TestDatabaseSection(t *testing.T) {
+// TestSQLConnection: NewSQL takes the database from [sql]'s keys (the
+// users table made and used in the SQLite file they name), with a
+// warning when the old dsn or [database] is also set; [database] alone
+// still works, with a warning to move its keys
+func TestSQLConnection(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "users.db")
-	sq := &config.Section{Name: "sql", Vals: map[string]string{
-		"query": "SELECT password FROM users WHERE username = ? AND enabled = 1"}}
-	a, err := NewSQL(sq, section(map[string]string{"driver": "sqlite", "database": path}))
+	query := "SELECT password FROM users WHERE username = ? AND enabled = 1"
+	sql := func(vals map[string]string) *config.Section {
+		vals["query"] = query
+		return &config.Section{Name: "sql", Vals: vals}
+	}
+	a, err := NewSQL(sql(map[string]string{"driver": "sqlite", "database": path}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := a.(*SQL)
-	defer s.Close()
 	ctx := context.Background()
 	if err := s.InitSchema(ctx); err != nil {
 		t.Fatal(err)
@@ -99,19 +102,35 @@ func TestDatabaseSection(t *testing.T) {
 	if s.Warning != "" {
 		t.Errorf("warning: %s", s.Warning)
 	}
+	s.Close()
 
-	sq.Vals["driver"], sq.Vals["dsn"] = "sqlite", "other.db"
-	a, err = NewSQL(sq, section(map[string]string{"driver": "sqlite", "database": path}))
-	if err != nil {
-		t.Fatal(err)
+	for _, c := range []struct {
+		sq   map[string]string
+		db   map[string]string
+		warn string
+	}{
+		{map[string]string{"driver": "sqlite", "database": path, "dsn": "other.db"}, nil, "dsn is not used"},
+		{map[string]string{"driver": "sqlite", "database": path}, map[string]string{"driver": "sqlite", "database": "x.db"}, "[database] is not used"},
+		{map[string]string{}, map[string]string{"driver": "sqlite", "database": path}, "move its keys"},
+	} {
+		a, err := NewSQL(sql(c.sq), section(c.db))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.(*SQL).Close()
+		if a.(*SQL).dsn != path || !strings.Contains(a.(*SQL).Warning, c.warn) {
+			t.Errorf("%v %v: dsn %s, warning %q", c.sq, c.db, a.(*SQL).dsn, a.(*SQL).Warning)
+		}
+	}
+
+	// the old form: driver and dsn
+	a, err = NewSQL(sql(map[string]string{"driver": "sqlite", "dsn": path}), nil)
+	if err != nil || a.(*SQL).dsn != path || a.(*SQL).Warning != "" {
+		t.Errorf("old form: %v %+v", err, a)
 	}
 	a.(*SQL).Close()
-	if a.(*SQL).dsn != path || !strings.Contains(a.(*SQL).Warning, "not used") {
-		t.Errorf("dsn %s, warning %q", a.(*SQL).dsn, a.(*SQL).Warning)
-	}
 
-	if _, err := NewSQL(&config.Section{Name: "sql", Vals: map[string]string{"query": "x"}}, section(nil)); err == nil ||
-		!strings.Contains(err.Error(), "[database]") {
+	if _, err := NewSQL(sql(map[string]string{}), section(nil)); err == nil || !strings.Contains(err.Error(), "no database") {
 		t.Errorf("no database: %v", err)
 	}
 }

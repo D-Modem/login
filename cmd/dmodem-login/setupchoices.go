@@ -124,7 +124,7 @@ func (u *setupUI) choicesFor(sec string, kd *confdoc.Kind, k *confdoc.Key) *choi
 	case "ldap.url":
 		return suggest("ldaps://ldap.example.com", "TLS from the start", "ldap://ldap.example.com:389", "plain (use starttls)")
 
-	case "sql.driver", "database.driver":
+	case "sql.driver":
 		return closed("mysql", "MySQL", "mariadb", "MariaDB", "postgres", "PostgreSQL", "sqlite", "an SQLite file")
 	case "sql.hash":
 		return closed("auto", "by the stored password's prefix", "bcrypt", "bcrypt hashes", "sha256", "SHA-256, hex",

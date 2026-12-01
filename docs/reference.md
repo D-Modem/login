@@ -20,7 +20,6 @@ full.
 | [`[file]`](#file) | users in a text file: user:hash, # comments. |
 | [`[ldap]`](#ldap) | LDAP: a bind as the user. |
 | [`[system]`](#system) | system: the accounts of this machine, by PAM: the auth and account stacks of pam_service (dmodem-login.pam.sample as /etc/pam.d/dmodem-login), so local accounts, sssd, Kerberos, whatever PAM is set up for. |
-| [`[database]`](#database) | The database of [sql]: each part has its own key. |
 | [`[sql]`](#sql) | SQL: query gets args (user, password, in that order of placeholders) and returns one column: the stored password, checked as hash says (auto: by its prefix as in [file]; or bcrypt, sha256, sha512, plain). |
 | [`[server]`](#server) | dmodem-login -serve: one dmodem-login for all calls, on a unix socket (or tcp:host:port). |
 | [`[authd]`](#authd) | The auth socket: the BBS's other logins (telnet, SSH, the web) ask the backends above for a user's password through it, so that it is the same one. |
@@ -174,13 +173,13 @@ system: the accounts of this machine, by PAM: the auth and account stacks of pam
 | `remove_command` | `userdel -r {user}` | signups: create_command makes the account by /bin/sh, {user} and {pending} (yes or no: lock the account) in it, the password and a line end on its input. remove_command ({user}) takes it back when a later backend fails. Give the account a uid of min_uid or more. For each command: command_timeout. |
 | `command_timeout` | `30` | signups: create_command makes the account by /bin/sh, {user} and {pending} (yes or no: lock the account) in it, the password and a line end on its input. remove_command ({user}) takes it back when a later backend fails. Give the account a uid of min_uid or more. For each command: command_timeout. |
 
-## `[database]`
+## `[sql]`
 
-The database of [sql]: each part has its own key.  Type each value as it is: dmodem-login escapes the password and the other parts for the driver.  Put a value in "quotes" if it has " ;" or " #" in it (a space and then ; or #), or spaces at its ends.  The password lives here: keep this file 0640.
+SQL: query gets args (user, password, in that order of placeholders) and returns one column: the stored password, checked as hash says (auto: by its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none: any row means the login is right (the query checks the password itself). dmodem-login -init-db makes the users table that these queries use (username, password, enabled, note), and -init-user its first user.
 
 | key | sample | what it does |
 |---|---|---|
-| `driver` | `mysql` | mysql, mariadb, postgres or sqlite. |
+| `driver` | `mysql` | The database: each part has its own key. Type each value as it is: dmodem-login escapes the password and the other parts for the driver. Put a value in "quotes" if it has " ;" or " #" in it (a space and then ; or #), or spaces at its ends. The password lives here: keep this file 0640. mysql, mariadb, postgres or sqlite. |
 | `host` | `127.0.0.1` | the server's name or address (a port after a colon is accepted) |
 | `port` | `3306` | the server's port (by default mysql and mariadb 3306, postgres 5432) |
 | `socket` | `/run/mysqld/mysqld.sock` | a unix socket in place of host and port: for mysql and mariadb, its path; for postgres, its directory. Also: `/run/postgresql`. |
@@ -188,15 +187,7 @@ The database of [sql]: each part has its own key.  Type each value as it is: dmo
 | `password` | `secret` | the login's password, as it is: no escapes. |
 | `database` | `bbs` | the name of the database on the server; for sqlite, the file's path. Also: `/var/lib/asterisk/users.db`. |
 | `options` | `sslmode=disable` | more options of the driver: key=value, with spaces between them. Also: `tls=true`. |
-
-## `[sql]`
-
-SQL: query gets args (user, password, in that order of placeholders) and returns one column: the stored password, checked as hash says (auto: by its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none: any row means the login is right (the query checks the password itself). dmodem-login -init-db makes the users table that these queries use (username, password, enabled, note), and -init-user its first user.
-
-| key | sample | what it does |
-|---|---|---|
-| `driver` | `mysql` | the old form of the database: driver (mysql, mariadb, postgres, sqlite) and dsn, the driver's own form. [database] above takes their place: with [database], they are not used. |
-| `dsn` | `modem:secret@tcp(127.0.0.1:3306)/bbs` | the old form of the database: driver (mysql, mariadb, postgres, sqlite) and dsn, the driver's own form. [database] above takes their place: with [database], they are not used. Also: `postgres://modem:secret@127.0.0.1/bbs?sslmode=disable`, `/var/lib/asterisk/users.db`. |
+| `dsn` | `modem:secret@tcp(127.0.0.1:3306)/bbs` | the old form: the whole connection in the driver's own form, in place of host, port, socket, username, password, database and options. Also: `postgres://modem:secret@127.0.0.1/bbs?sslmode=disable`, `/var/lib/asterisk/users.db`. |
 | `query` | `SELECT password FROM users WHERE username = ? AND enabled = 1` | the query that returns the stored password, what fills its placeholders (user, password), and how the stored passwords are hashed. Also: `SELECT 1 FROM users WHERE username = $1 AND password = crypt($2, password)`. |
 | `args` | `user` | the query that returns the stored password, what fills its placeholders (user, password), and how the stored passwords are hashed. Also: `user password`. |
 | `hash` | `auto` | the query that returns the stored password, what fills its placeholders (user, password), and how the stored passwords are hashed. Also: `none`. |

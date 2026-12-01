@@ -14,10 +14,11 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
-// DatabaseKeys: the keys of [database], in the order of the sample
+// DatabaseKeys: the connection's keys in [sql], in the order of the
+// sample
 var DatabaseKeys = []string{"driver", "host", "port", "socket", "username", "password", "database", "options"}
 
-// sqlConn: a database given by its parts, as [database] gives them.
+// sqlConn: a database given by its parts, as [sql] gives them.
 // Each part is as the sysop typed it: dsn escapes what the driver needs
 // escaped, so any character can be in the password.
 type sqlConn struct {
@@ -31,16 +32,23 @@ type sqlConn struct {
 	options  string // more of the driver's options: key=value, by spaces or &
 }
 
-// connFromSection: the parts of [database]
+// connFromSection: the connection's parts in a section ([sql], or the
+// older [database])
 func connFromSection(s *config.Section) sqlConn {
 	return sqlConn{driver: s.Get("driver", ""), host: s.Get("host", ""), port: s.Get("port", ""),
 		socket: s.Get("socket", ""), user: s.Get("username", ""), password: s.Get("password", ""),
 		database: s.Get("database", ""), options: s.Get("options", "")}
 }
 
-// hasAny: whether the section sets any key of [database]
+// hasAny: whether the section sets any key of the connection
 func hasAny(s *config.Section) bool {
-	for _, k := range DatabaseKeys {
+	return s.Has("driver") || hasConn(s)
+}
+
+// hasConn: whether the section sets a key of the connection other than
+// driver (which the old form, driver and dsn, also has)
+func hasConn(s *config.Section) bool {
+	for _, k := range DatabaseKeys[1:] {
 		if s.Has(k) {
 			return true
 		}
