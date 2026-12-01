@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -79,7 +80,7 @@ func ParseVT(reply []byte) VTInfo {
 	if m := ctermPat.FindSubmatch(reply); m != nil {
 		// "CTerm" in decimal character codes, then the version
 		ns := numbers(string(m[1]))
-		if len(ns) >= 5 && string([]byte{byte(ns[0]), byte(ns[1]), byte(ns[2]), byte(ns[3]), byte(ns[4])}) == "CTerm" {
+		if len(ns) >= 5 && slices.Equal(ns[:5], []int{'C', 'T', 'e', 'r', 'm'}) {
 			var v []string
 			for _, n := range ns[5:] {
 				v = append(v, strconv.Itoa(n))

@@ -57,8 +57,9 @@ func detectTerminal(t *term.Term, s *settings, sess *session) error {
 			t.SetPETSCII()
 		}
 		if sess.Rows != "" && sess.Cols != "" {
-			rows, _ := strconv.Atoi(sess.Rows)
-			cols, _ := strconv.Atoi(sess.Cols)
+			// a size is 16 bits: a bigger number gives 65535, not a wrapped size
+			rows, _ := strconv.ParseUint(sess.Rows, 10, 16)
+			cols, _ := strconv.ParseUint(sess.Cols, 10, 16)
 			// the line's size, for what a selection runs on it
 			unix.IoctlSetWinsize(t.In, unix.TIOCSWINSZ, &unix.Winsize{Row: uint16(rows), Col: uint16(cols)})
 		}

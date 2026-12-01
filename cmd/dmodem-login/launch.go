@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"os/exec"
@@ -88,6 +89,11 @@ func runExec(t *term.Term, cfg *settings, it *menuItem, s *session, deadline tim
 		}
 		if cred, err = credential(u); err != nil {
 			return fmt.Errorf("run_as %s: %v", name, err)
+		}
+		// An int has 32 bits on some platforms: a bigger id is refused,
+		// not changed to a negative number.
+		if cred.Uid > math.MaxInt32 || cred.Gid > math.MaxInt32 {
+			return fmt.Errorf("run_as %s: uid %d or gid %d is too large", name, cred.Uid, cred.Gid)
 		}
 		if err := cfg.checkRunAs(it, s, name, int(cred.Uid)); err != nil {
 			logf("%s: refused: user=%s auth=%s: %v", it.name, s.User, s.Auth, err)
