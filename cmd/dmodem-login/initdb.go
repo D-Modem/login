@@ -68,7 +68,7 @@ func runInitDB(path string, initDB bool, user string, sysop bool) int {
 			return fail(errors.New("the passwords are not the same"))
 		}
 	}
-	added, err := db.AddInitialUser(ctx, user, pw, "init-db")
+	added, err := db.AddInitialUser(ctx, user, pw, "init-db", sysop)
 	if err != nil {
 		return fail(fmt.Errorf("user %s: %w", user, err))
 	}

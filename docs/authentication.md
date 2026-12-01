@@ -95,19 +95,23 @@ When dmodem-login reads an older form, or ignores one,
 the warning, move the keys into `[sql]` and remove `dsn` and
 `[database]`.
 
-## Make the SQL database
+## Use the users of the BBS
 
-dmodem-login can make the `users` table for the `[sql]` backend. The
-table agrees with the sample queries in `dmodem-login.conf.sample`.
-Do these steps:
+When `[sql]` has no `query`, dmodem-login uses the `users` table of the
+D-Modem BBS. Thus, the BBS and dmodem-login have the same accounts and
+the same passwords. Do these steps:
 
-1. Make the database and a database user. Give the database user the
-   permission to make tables in that database. For SQLite, you do not
-   have to do this step.
-2. Set the connection in `[sql]`. Refer to
-   [The database connection](#the-database-connection). Also set
-   `query` in `[sql]`. dmodem-login does not start without it.
-3. Run this command:
+1. Set the connection in `[sql]` to the database of the BBS (the same
+   values as `[database]` in `bbs.conf`). Refer to
+   [The database connection](#the-database-connection). Do not set
+   `query`.
+2. Make the table with the BBS, if it is not there:
+
+   ```
+   bbs -config /etc/bbs/bbs.conf init
+   ```
+
+3. Run this command. dmodem-login makes sure that the table is there:
 
    ```
    dmodem-login -config /etc/asterisk/dmodem-login.conf -init-db
@@ -115,12 +119,53 @@ Do these steps:
 
 4. To add the first user at the same time, also give `-init-user`.
    dmodem-login reads the password from the terminal two times (or one
-   line from standard input). Add `-sysop` to also put the user in
-   `[groups] sysops` in the configuration file:
+   line from standard input). Add `-sysop` to make the user a sysop of
+   the BBS, and to put the user in `[groups] sysops` in the
+   configuration file:
 
    ```
    dmodem-login -config /etc/asterisk/dmodem-login.conf -init-db -init-user sydney -sysop
    ```
+
+Without `query`, dmodem-login uses these queries. Each query that you
+set replaces only its own default:
+
+```
+query = SELECT password FROM users WHERE name = ? AND NOT locked AND password <> '!'
+update_query = UPDATE users SET password = ? WHERE name = ?
+insert_query = INSERT INTO users (name, password, locked, created) VALUES (?, ?, ?, ?)
+insert_args = user password pending now
+exists_query = SELECT 1 FROM users WHERE name = ?
+delete_query = DELETE FROM users WHERE name = ?
+```
+
+For PostgreSQL, dmodem-login uses `$1`, `$2`, `$3` and `$4` in place
+of `?`.
+
+- A login needs an account that is not locked and has a password. The
+  BBS keeps `!` as the password of an account that a menu (for example,
+  dmodem-login) logs in. Such an account cannot log in here.
+- A pending sign-up is a locked account. The sysop unlocks it in the
+  BBS.
+- Names agree in upper and lower case, as in the BBS.
+- `now` in `insert_args` is the time in Unix seconds. The BBS keeps it
+  as the date when the account was made.
+
+## Make a table for dmodem-login
+
+When `[sql]` has `query`, dmodem-login does not use the defaults of
+the BBS. `-init-db` can then make a different `users` table, which agrees
+with the second set of sample queries in `dmodem-login.conf.sample`.
+Do these steps:
+
+1. Make the database and a database user. Give the database user the
+   permission to make tables in that database. For SQLite, you do not
+   have to do this step.
+2. Set the connection in `[sql]`. Refer to
+   [The database connection](#the-database-connection). Also set the
+   queries in `[sql]` (below).
+3. Run `dmodem-login -init-db`, with `-init-user` and `-sysop` as above.
+   `-sysop` only puts the user in `[groups] sysops`.
 
 It is safe to run the command again:
 
@@ -141,7 +186,7 @@ For SQLite, dmodem-login also makes the directory of the database file.
 | `enabled` | `TINYINT`, default 1 | `SMALLINT`, default 1 | `INTEGER`, default 1 | 1: the user can log in. 0: the account is locked (for example, a pending signup). |
 | `note` | `VARCHAR(255)`, default empty | `TEXT`, default empty | `TEXT`, default empty | A note. `-init-user` writes `init-db`. A signup with `note` in `insert_args` writes `signup DATE CALLERID`. |
 
-The default queries use this table:
+Set these queries for this table:
 
 ```
 query = SELECT password FROM users WHERE username = ? AND enabled = 1

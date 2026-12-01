@@ -46,8 +46,15 @@ func (a *SQL) SQLSchema() string { return sqlSchema[a.driver] }
 
 // InitSchema: the users table made in the database of [sql], if it is
 // not there.  For sqlite, the directory of the database file is made
-// first.  A table that is there already is not changed.
+// first.  A table that is there already is not changed.  With the BBS's
+// queries (no query set), the BBS makes the table: InitSchema only
+// checks that it is there.
 func (a *SQL) InitSchema(ctx context.Context) error {
+	if a.bbs {
+		ctx, cancel := context.WithTimeout(ctx, a.timeout)
+		defer cancel()
+		return a.checkBBSTable(ctx)
+	}
 	if a.driver == "sqlite" {
 		if dir := sqliteDir(a.dsn); dir != "" {
 			if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -65,13 +72,18 @@ func (a *SQL) InitSchema(ctx context.Context) error {
 
 // AddInitialUser: a row for user in the users table that InitSchema
 // made, enabled, with the bcrypt hash of password.  added is false (and
-// the row is not changed) when the table has user already.
-func (a *SQL) AddInitialUser(ctx context.Context, user, password, note string) (added bool, err error) {
+// the row is not changed) when the table has user already.  In the
+// BBS's users table, sysop sets the account's sysop flag; the table of
+// dmodem-login's own schema keeps note.
+func (a *SQL) AddInitialUser(ctx context.Context, user, password, note string, sysop bool) (added bool, err error) {
 	if user == "" || password == "" {
 		return false, errors.New("the user name and the password must not be empty")
 	}
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)
 	defer cancel()
+	if a.bbs {
+		return a.addBBSUser(ctx, user, password, sysop)
+	}
 	p1, p2, p3 := "?", "?", "?"
 	if a.driver == "postgres" {
 		p1, p2, p3 = "$1", "$2", "$3"

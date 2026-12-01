@@ -40,6 +40,9 @@ type SQL struct {
 	insertHash  string
 	existsQuery string
 	deleteQuery string
+	// bbs: no query is set, so the queries are the D-Modem BBS's
+	// (bbs_sql.go)
+	bbs bool
 	// Warning: a word for -check and the log about the configuration
 	// ("" for none)
 	Warning string
@@ -60,6 +63,8 @@ var sqlDrivers = map[string]string{
 // username, password, database and options.  Two older forms are also
 // read: [sql] driver and dsn, and a [database] section (db) with the
 // same keys, each with a warning when it is not used or should move.
+// Without query, the queries are those of the D-Modem BBS's users table
+// (queriesForBBS); each query that is set takes the place of its own.
 func NewSQL(s, db *config.Section) (Authenticator, error) {
 	var err error
 	a := &SQL{
@@ -95,8 +100,14 @@ func NewSQL(s, db *config.Section) (Authenticator, error) {
 	default:
 		return nil, fmt.Errorf("[sql]: no database (driver, host or socket, username, password, database)")
 	}
+	// no query: the BBS's users table, each query not set the BBS's
+	var def bbsQueries
+	if a.bbs = !s.Has("query"); a.bbs {
+		def = queriesForBBS(a.driver)
+		a.query = def.query
+	}
 	if a.query == "" {
-		return nil, fmt.Errorf("[sql] needs query")
+		return nil, fmt.Errorf("[sql] query: empty")
 	}
 	for _, arg := range a.args {
 		if arg != "user" && arg != "password" {
@@ -106,7 +117,7 @@ func NewSQL(s, db *config.Section) (Authenticator, error) {
 	if a.timeout, err = s.Duration("timeout", 10*time.Second); err != nil {
 		return nil, err
 	}
-	a.updateQuery = s.Get("update_query", "")
+	a.updateQuery = s.Get("update_query", def.update)
 	a.updateArgs = config.Fields(strings.ToLower(s.Get("update_args", "password user")))
 	a.updateHash = strings.ToLower(s.Get("update_hash", "bcrypt"))
 	for _, arg := range a.updateArgs {
@@ -117,14 +128,18 @@ func NewSQL(s, db *config.Section) (Authenticator, error) {
 	if a.updateHash != "bcrypt" && a.updateHash != "none" {
 		return nil, fmt.Errorf("[sql] update_hash: %q (bcrypt, or none: the password as typed, for a query that hashes it)", a.updateHash)
 	}
-	a.insertQuery = s.Get("insert_query", "")
-	a.insertArgs = config.Fields(strings.ToLower(s.Get("insert_args", "user password")))
+	a.insertQuery = s.Get("insert_query", def.insert)
+	insertArgs := "user password"
+	if a.bbs && !s.Has("insert_query") {
+		insertArgs = bbsInsertArgs
+	}
+	a.insertArgs = config.Fields(strings.ToLower(s.Get("insert_args", insertArgs)))
 	a.insertHash = strings.ToLower(s.Get("insert_hash", a.updateHash))
-	a.existsQuery = s.Get("exists_query", "")
-	a.deleteQuery = s.Get("delete_query", "")
+	a.existsQuery = s.Get("exists_query", def.exists)
+	a.deleteQuery = s.Get("delete_query", def.delete)
 	for _, arg := range a.insertArgs {
-		if arg != "user" && arg != "password" && arg != "pending" && arg != "note" {
-			return nil, fmt.Errorf("[sql] insert_args: %q (user, password, pending, note)", arg)
+		if arg != "user" && arg != "password" && arg != "pending" && arg != "note" && arg != "now" {
+			return nil, fmt.Errorf("[sql] insert_args: %q (user, password, pending, note, now)", arg)
 		}
 	}
 	if a.insertQuery != "" && !contains(a.insertArgs, "user") {

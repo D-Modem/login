@@ -53,9 +53,9 @@ func main() {
 	authdFlag := flag.Bool("authd", false, "answer the [authd] auth socket alone (with -serve it is answered too)")
 	ldapdFlag := flag.Bool("ldapd", false, "answer the [ldapd] LDAP provider alone (with -serve it is answered too)")
 	setupFlag := flag.Bool("setup", false, "change the configuration on a full screen (the sysop's setup)")
-	initDB := flag.Bool("init-db", false, "make the users table in the [sql] database if it is not there, and exit")
+	initDB := flag.Bool("init-db", false, "make the users table in the [sql] database if it is not there (the BBS's: check that it is there), and exit")
 	initUser := flag.String("init-user", "", "with -init-db: add this `user` (a password is read) if the table does not have it")
-	initSysop := flag.Bool("sysop", false, "with -init-user: also add the user to [groups] sysops in the configuration file")
+	initSysop := flag.Bool("sysop", false, "with -init-user: also add the user to [groups] sysops in the configuration file (and make a BBS user a sysop)")
 	flag.Parse()
 
 	if *hash {

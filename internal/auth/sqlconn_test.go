@@ -93,7 +93,7 @@ func TestSQLConnection(t *testing.T) {
 	if err := s.InitSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddInitialUser(ctx, "sysop", "pw", "test"); err != nil {
+	if _, err := s.AddInitialUser(ctx, "sysop", "pw", "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Authenticate(ctx, "sysop", "pw"); err != nil {
