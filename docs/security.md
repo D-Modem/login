@@ -7,6 +7,14 @@
 - If dmodem-login runs as root, the Asterisk of app_dmodem also runs as root.
   Root is necessary for `auth = system` with local accounts, or for
   `run_as`.
+- `run_as` never runs a program as root, or as an account with a uid
+  below `[system] min_uid`. `run_as = {user}` works only for logins with
+  `auth = system`. A name in the users file, SQL or LDAP can be the same
+  as the name of a system account. That does not make the caller the
+  owner of the system account.
+- Drop files go in a new 0700 directory for each run. dmodem-login does
+  not follow symbolic links when it writes them. Make sure that only root
+  can write to `dropfile_dir`.
 - dmodem-login gives the password to the selection, unless
   `pass_password = no`. In the environment, the same user and root can
   read the password (`/proc/PID/environ`). If the program reads the
@@ -33,6 +41,8 @@
   who can connect to it gets a login prompt. With `trust_user`, that user
   can log in as any user that they name. Use `socket_mode` and
   `socket_group` to limit the socket to Asterisk or the front menu.
+  dmodem-login refuses `trust_user` on a `tcp:` listener, and with a
+  `socket_mode` that lets other users connect.
 - The auth socket tells if a password is correct. Thus each user who can
   connect to it can use it to guess passwords. dmodem-login sends each
   "wrong password" answer `fail_delay` late. Limit the socket to the user

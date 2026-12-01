@@ -161,7 +161,7 @@ LDAP: a bind as the user.  Either bind_dn with {user} in it, or a search for the
 
 ## `[system]`
 
-system: the accounts of this machine, by PAM: the auth and account stacks of pam_service (dmodem-login.pam.sample as /etc/pam.d/dmodem-login), so local accounts, sssd, Kerberos, whatever PAM is set up for.  Needs a build with PAM (make finds libpam's headers), and root for pam_unix.  Accounts with a uid below min_uid are not let in, nor root unless allow_root; with groups, only their members.
+system: the accounts of this machine, by PAM: the auth and account stacks of pam_service (dmodem-login.pam.sample as /etc/pam.d/dmodem-login), so local accounts, sssd, Kerberos, whatever PAM is set up for.  Needs a build with PAM (make finds libpam's headers), and root for pam_unix.  Accounts with a uid below min_uid are not let in, nor root unless allow_root; with groups, only their members.  min_uid (1 or more) also applies to run_as: no item runs as an account with a lower uid, and no item runs as root.
 
 | key | sample | what it does |
 |---|---|---|
@@ -212,7 +212,7 @@ dmodem-login -serve: one dmodem-login for all calls, on a unix socket (or tcp:ho
 | `socket_group` | `asterisk` | the socket's permissions: who may connect (app_dmodem: Asterisk's group) |
 | `header` | `yes` | the call's details come first on each connection, NAME=value lines and an empty line: app_dmodem's header = yes (DMODEM_*), or a menu item's header = yes (MODEM_*). no: the caller's bytes from the start. A header from app_dmodem's handoff = yes brings the modem's line with it (SCM_RIGHTS): the session runs on that terminal itself, nothing copied. |
 | `header_timeout` | `10` | the call's details come first on each connection, NAME=value lines and an empty line: app_dmodem's header = yes (DMODEM_*), or a menu item's header = yes (MODEM_*). no: the caller's bytes from the start. A header from app_dmodem's handoff = yes brings the modem's line with it (SCM_RIGHTS): the session runs on that terminal itself, nothing copied. |
-| `trust_user` | `no` | yes: a header with MODEM_USER (another dmodem-login's item, header = yes) logs the caller in without asking again. Only for a socket that nothing but trusted menus can connect to. |
+| `trust_user` | `no` | yes: a header with MODEM_USER (another dmodem-login's item, header = yes) logs the caller in without asking again. Only for a socket that nothing but trusted menus can connect to: not for a tcp: listen, and not with a socket_mode that lets others connect (dmodem-login refuses these) |
 | `max_sessions` | `32` | connections at once; more are told the lines are busy. |
 
 ## `[authd]`
@@ -327,7 +327,7 @@ There may be any number of these, each with its own NAME.
 | `label` | `...` | its line in the menu. Also: `Bulletin board`, `PPP (dial-up networking)`, `Change your password`, `Shell`, `More services`, `The BBS`, `Legend of the Red Dragon`, `Last callers`, `Setup`, `Upload a file (ZMODEM)`, `Kermit file server`, `The web (lynx)`, `Mail`, `Usenet news`, `Chat (IRC)`, `Gopherspace`. |
 | `help` | `...` | a line of what it is, under the full-screen menu. Also: `Messages, files and doors on the board`. |
 | `mode` | `exec` | a program on the line: command (by /bin/sh -c); `passwd`: built in: the caller changes their password (min_password = 8 characters); `callers`: built in: the last callers (count = 10), the time, user and rate of each login (state_dir/callers, the latest 200; kept only with such an item); `setup`: built in: the sysop's setup, dmodem-login.conf on full screens (as dmodem-login -setup); needs users or groups; `tcp`: a TCP server, raw: host, port; send is sent first; `unix`: a server on a unix socket, raw: path; send too (tcp, telnet and rlogin take a path as well, for their protocol on a unix socket); `telnet`: a telnet server: host, port (23), terminal (ANSI); `rlogin`: an rlogin server: host, port (513), and rlogin_client_user ({password}), rlogin_server_user ({user}), rlogin_terminal (ansi/{baud}) Also: `rlogin`, `tcp`, `passwd`, `unix`, `callers`, `setup`. |
-| `run_as` | `{user}` | exec as this system user (dmodem-login must be root) |
+| `run_as` | `{user}` | exec as this system user (dmodem-login must be root). Never root, and never a uid below [system] min_uid. {user} (or another placeholder) is only for logins by auth = system, and must give the caller's own account; other logins cannot use it. |
 | `tty` | `raw` | the line as app_dmodem has it; sane: cooked, echo, CR to LF, for programs that want a terminal. Also: `sane`. |
 | `pass_password` | `yes` | the password in {password} and MODEM_PASSWORD. Also: `no`. |
 | `session_file` | `no` | yes: the session as JSON in a 0600 file, its path in MODEM_SESSION_FILE (removed after) |
@@ -352,7 +352,7 @@ There may be any number of these, each with its own NAME.
 | `rlogin_terminal` | `ansi/{baud}` | See the section above. |
 | `send` | `{user}\r{password}\r` | or a BBS that reads its login from the line: |
 | `time_warning` | `no` | no time warning in the middle of PPP's frames. |
-| `command` | `exec /usr/sbin/pppd nodetach noauth local lock passive {ppp_local}:{ppp_remote} ms-dns {ppp_dns} ms-dns {ppp_dns2} ipparam {user}` | no time warning in the middle of PPP's frames. Also: `exec "$SHELL" -l`, `cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE"`, `cd "$HOME/uploads" && exec rz -b -R -E`, `cd "$HOME" && exec kermit -Y -x`, `exec lynx -anonymous https://example.org/`, `exec mutt`, `exec tin -r`, `exec irssi -c 127.0.0.1 -n {user}`, `exec lynx -anonymous gopher://gopher.floodgap.com/`. |
+| `command` | `exec /usr/sbin/pppd nodetach noauth local lock passive {ppp_local}:{ppp_remote} ms-dns {ppp_dns} ms-dns {ppp_dns2} ipparam {user}` | no time warning in the middle of PPP's frames. Also: `exec "$SHELL" -l`, `cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE $MODEM_DROPFILE_DIR"`, `cd "$HOME/uploads" && exec rz -b -R -E`, `cd "$HOME" && exec kermit -Y -x`, `exec lynx -anonymous https://example.org/`, `exec mutt`, `exec tin -r`, `exec irssi -c 127.0.0.1 -n {user}`, `exec lynx -anonymous gopher://gopher.floodgap.com/`. |
 | `min_password` | `8` | See the section above. |
 | `path` | `/run/dmodem-login/more.sock` | See the section above. Also: `/run/bbs/handoff.sock`. |
 | `dropfile_dir` | `/srv/doors/lord/node{node}` | See the section above. |

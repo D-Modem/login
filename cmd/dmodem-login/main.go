@@ -99,6 +99,10 @@ func main() {
 	if *serveFlag {
 		if *listenAt != "" {
 			s.server.listen = *listenAt
+			if err := s.server.checkTrustUser(); err != nil {
+				fmt.Fprintf(os.Stderr, "dmodem-login: -listen: %v\n", err)
+				os.Exit(2)
+			}
 		}
 		os.Exit(serve(s, *config))
 	}
