@@ -15,11 +15,10 @@ import (
 	"github.com/D-Modem/login/internal/config"
 )
 
-// runInitDB: -init-db: the users table made in the database ([database],
-// or [sql]'s dsn) of the configuration file at path (if it is not
-// there); with user, a row for
-// that user (its password read from stdin) if the table does not have
-// it; with sysop, the user also put in [groups] sysops.  Each step that
+// runInitDB: -init-db: the users table made in the database of [sql] in
+// the configuration file at path (if it is not there); with user, a row
+// for that user (its password read from stdin) if the table does not
+// have it; with sysop, the user also put in [groups] sysops.  Each step that
 // is done already is skipped, so a second run is safe.  The exit status.
 func runInitDB(path string, initDB bool, user string, sysop bool) int {
 	fail := func(err error) int {

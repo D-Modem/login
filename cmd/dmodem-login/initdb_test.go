@@ -17,7 +17,7 @@ import (
 )
 
 // TestInitDB: dmodem-login -init-db -init-user -sysop makes the table
-// in the database of [database], the user and the [groups] sysops
+// in the database of [sql], the user and the [groups] sysops
 // entry; a second run changes nothing
 func TestInitDB(t *testing.T) {
 	dir := t.TempDir()
@@ -32,10 +32,9 @@ func TestInitDB(t *testing.T) {
 auth = sql
 [groups]
 sysops = alice ; the first sysop
-[database]
+[sql]
 driver = sqlite
 database = %s
-[sql]
 query = SELECT password FROM users WHERE username = ? AND enabled = 1
 `, dbPath)), 0o640)
 

@@ -232,13 +232,18 @@ allow_root = no
 ;remove_command = userdel -r {user}
 ;command_timeout = 30
 
-; The database of [sql]: each part has its own key.  Type each value as
-; it is: dmodem-login escapes the password and the other parts for the
-; driver.  Put a value in "quotes" if it has " ;" or " #" in it (a space
-; and then ; or #), or spaces at its ends.  The password lives here: keep
-; this file 0640
-[database]
-; mysql, mariadb, postgres or sqlite
+; SQL: query gets args (user, password, in that order of placeholders) and
+; returns one column: the stored password, checked as hash says (auto: by
+; its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none:
+; any row means the login is right (the query checks the password itself).
+; dmodem-login -init-db makes the users table that these queries use
+; (username, password, enabled, note), and -init-user its first user
+[sql]
+; The database: each part has its own key.  Type each value as it is:
+; dmodem-login escapes the password and the other parts for the driver.
+; Put a value in "quotes" if it has " ;" or " #" in it (a space and then
+; ; or #), or spaces at its ends.  The password lives here: keep this
+; file 0640.  mysql, mariadb, postgres or sqlite
 driver = mysql
 ; the server's name or address (a port after a colon is accepted)
 host = 127.0.0.1
@@ -258,18 +263,8 @@ database = bbs
 ; more options of the driver: key=value, with spaces between them
 ;options = sslmode=disable
 ;options = tls=true
-
-; SQL: query gets args (user, password, in that order of placeholders) and
-; returns one column: the stored password, checked as hash says (auto: by
-; its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none:
-; any row means the login is right (the query checks the password itself).
-; dmodem-login -init-db makes the users table that these queries use
-; (username, password, enabled, note), and -init-user its first user
-[sql]
-; the old form of the database: driver (mysql, mariadb, postgres, sqlite)
-; and dsn, the driver's own form.  [database] above takes their place:
-; with [database], they are not used
-;driver = mysql
+; the old form: the whole connection in the driver's own form, in place
+; of host, port, socket, username, password, database and options
 ;dsn = modem:secret@tcp(127.0.0.1:3306)/bbs
 ;dsn = postgres://modem:secret@127.0.0.1/bbs?sslmode=disable
 ;dsn = /var/lib/asterisk/users.db

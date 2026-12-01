@@ -25,8 +25,8 @@ and skips the backend.
   arguments. It returns the stored password, and dmodem-login checks it in
   the same way as for the file. Alternatively, with `hash = none`, a row
   in the result means that the login is correct. Use this for a database
-  that checks passwords itself (`crypt()` in PostgreSQL). The
-  `[database]` section gives the connection to the database. Refer to
+  that checks passwords itself (`crypt()` in PostgreSQL). `[sql]` also
+  gives the connection to the database. Refer to
   [The database connection](#the-database-connection).
 - **system** (or **pam**): the accounts of the machine, through PAM.
   Refer to the section below.
@@ -39,8 +39,8 @@ user. dmodem-login hangs up the call after `attempts` tries or after
 
 ## The database connection
 
-The `[database]` section gives the connection for the `[sql]` backend.
-Each part of the connection has its own key:
+The `[sql]` section gives the connection to the database, with the
+queries. Each part of the connection has its own key:
 
 | Key | Value |
 |---|---|
@@ -65,29 +65,35 @@ and `:`. Put the value in quotes (`"..."`) in these conditions:
 Example:
 
 ```ini
-[database]
+[sql]
 driver = postgres
 host = db.example.org
 username = modem
 password = s3cr^t/pass
 database = bbs
 options = sslmode=disable
+query = SELECT password FROM users WHERE username = $1 AND enabled = 1
 ```
 
-`dmodem-login -setup` shows these keys in the window **SQL connection**,
-below **Users**.
+`dmodem-login -setup` shows these keys with the queries, in the window
+**SQL database**, below **Users**.
 
-### The old form: `driver` and `dsn` in `[sql]`
+### Older forms
 
-Before `[database]`, `[sql]` had `driver` and `dsn` (the connection in
-the form of the driver). dmodem-login still reads this form when the
-file has no `[database]` section. For a `postgres://` address, dmodem-login
-also encodes a password that is not encoded.
+dmodem-login also reads two older forms of the connection:
 
-When the file has `[database]`, dmodem-login does not use `driver` and
-`dsn` in `[sql]`. `dmodem-login -check`, `-init-db` and the log then
-show a warning. To stop the warning, remove `driver` and `dsn` from
-`[sql]`.
+- `dsn` in `[sql]`, with `driver`: the full connection in the form of
+  the driver. dmodem-login uses `dsn` only when `[sql]` does not have
+  `host`, `port`, `socket`, `username`, `password`, `database` or
+  `options`. For a `postgres://` address, dmodem-login also encodes a
+  password that is not encoded.
+- A `[database]` section with the same keys as above. dmodem-login uses
+  it only when `[sql]` does not have the connection.
+
+When dmodem-login reads an older form, or ignores one,
+`dmodem-login -check`, `-init-db` and the log show a warning. To stop
+the warning, move the keys into `[sql]` and remove `dsn` and
+`[database]`.
 
 ## Make the SQL database
 
@@ -98,7 +104,7 @@ Do these steps:
 1. Make the database and a database user. Give the database user the
    permission to make tables in that database. For SQLite, you do not
    have to do this step.
-2. Set the connection in `[database]`. Refer to
+2. Set the connection in `[sql]`. Refer to
    [The database connection](#the-database-connection). Also set
    `query` in `[sql]`. dmodem-login does not start without it.
 3. Run this command:

@@ -56,9 +56,10 @@ var sqlDrivers = map[string]string{
 
 // NewSQL: the [sql] backend, its database opened (not yet
 // connected); args names the query's parameters (user, password).  The
-// database is db's ([database]: driver, host, port or socket,
-// username, password, database, options), or, without it, [sql]'s
-// driver and dsn (the old form).
+// database is given by [sql]'s keys driver, host, port or socket,
+// username, password, database and options.  Two older forms are also
+// read: [sql] driver and dsn, and a [database] section (db) with the
+// same keys, each with a warning when it is not used or should move.
 func NewSQL(s, db *config.Section) (Authenticator, error) {
 	var err error
 	a := &SQL{
@@ -66,27 +67,33 @@ func NewSQL(s, db *config.Section) (Authenticator, error) {
 		args:   config.Fields(strings.ToLower(s.Get("args", "user"))),
 		scheme: strings.ToLower(s.Get("hash", "auto")),
 	}
-	if db != nil && hasAny(db) {
+	switch {
+	case hasConn(s) || s.Has("driver") && !s.Has("dsn"):
+		if a.driver, a.dsn, err = connFromSection(s).dsn(); err != nil {
+			return nil, fmt.Errorf("[sql] %v", err)
+		}
+		switch {
+		case s.Has("dsn"):
+			a.Warning = "[sql] dsn is not used: host, username, password and database are set (remove dsn)"
+		case db != nil && hasAny(db):
+			a.Warning = "[database] is not used: [sql] has the connection (remove [database])"
+		}
+	case db != nil && hasAny(db):
 		if a.driver, a.dsn, err = connFromSection(db).dsn(); err != nil {
 			return nil, fmt.Errorf("[database] %v", err)
 		}
-		if s.Has("driver") || s.Has("dsn") {
-			a.Warning = "[sql] driver and dsn are not used: [database] is set (remove driver and dsn from [sql])"
-		}
-	} else {
-		if !s.Has("driver") && !s.Has("dsn") {
-			return nil, fmt.Errorf("[database]: not set (driver, host or socket, username, password, database)")
-		}
+		a.Warning = "[database]: move its keys into [sql], where the connection is now"
+	case s.Has("dsn"):
 		drv := strings.ToLower(s.Get("driver", ""))
 		if a.driver = sqlDrivers[drv]; a.driver == "" {
 			return nil, fmt.Errorf("[sql] driver: %q (sqlite, postgres, mysql or mariadb)", drv)
 		}
-		if a.dsn = s.Get("dsn", ""); a.dsn == "" {
-			return nil, fmt.Errorf("[sql] needs dsn (or use [database])")
-		}
+		a.dsn = s.Get("dsn", "")
 		if a.driver == "postgres" {
 			a.dsn = escapeUserinfo(a.dsn)
 		}
+	default:
+		return nil, fmt.Errorf("[sql]: no database (driver, host or socket, username, password, database)")
 	}
 	if a.query == "" {
 		return nil, fmt.Errorf("[sql] needs query")
