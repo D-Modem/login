@@ -247,7 +247,7 @@ func (u *setupUI) choicesFor(sec string, kd *confdoc.Kind, k *confdoc.Key) *choi
 		return suggest("ansi/{baud}", "ANSI at the connect rate", "{term}/{baud}", "the caller's terminal type")
 	case "item.run_as":
 		c := u.systemUserChoices()
-		c.list = append([]choice{{"{user}", "the caller's own account"}}, c.list...)
+		c.list = append([]choice{{"{user}", "the caller's own account (auth = system logins only)"}}, c.list...)
 		return c
 	case "item.users":
 		return u.userChoices(true)

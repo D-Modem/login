@@ -224,14 +224,16 @@ backend must have a build with PAM (refer to
    | option | default | |
    |---|---|---|
    | `pam_service` | `dmodem-login` | the file in `/etc/pam.d` |
-   | `min_uid` | `1000` | accounts below this value (system accounts) cannot log in |
+   | `min_uid` | `1000` | accounts below this value (system accounts) cannot log in. `run_as` items also cannot run as these accounts. Set 1 or more |
    | `allow_root` | `no` | `yes` lets root log in |
    | `groups` | | only members of these groups can log in (membership or primary group) |
 
 If these rules refuse an account, the account is "unknown" to this
 backend. dmodem-login asks the next backend and records the reason in the
 log. With `run_as = {user}`, a selection (for example, the shell) runs
-as the account of the caller.
+as the account of the caller. Only this backend can use `run_as = {user}`.
+A caller who logs in with a different backend cannot start the item.
+No item runs as root, or as an account with a uid below `min_uid`.
 
 ## Changing passwords
 

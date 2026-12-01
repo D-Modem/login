@@ -217,7 +217,8 @@ search_filter = (&(objectClass=posixAccount)(uid={user}))
 ; accounts, sssd, Kerberos, whatever PAM is set up for.  Needs a build with
 ; PAM (make finds libpam's headers), and root for pam_unix.  Accounts with
 ; a uid below min_uid are not let in, nor root unless allow_root; with
-; groups, only their members
+; groups, only their members.  min_uid (1 or more) also applies to run_as:
+; no item runs as an account with a lower uid, and no item runs as root
 [system]
 pam_service = dmodem-login
 min_uid = 1000
@@ -332,7 +333,8 @@ header = yes
 header_timeout = 10
 ; yes: a header with MODEM_USER (another dmodem-login's item, header = yes)
 ; logs the caller in without asking again.  Only for a socket that nothing
-; but trusted menus can connect to
+; but trusted menus can connect to: not for a tcp: listen, and not with a
+; socket_mode that lets others connect (dmodem-login refuses these)
 trust_user = no
 ; connections at once; more are told the lines are busy
 max_sessions = 32
@@ -516,7 +518,11 @@ fullscreen = auto
 ;          rlogin        an rlogin server: host, port (513), and
 ;                        rlogin_client_user ({password}), rlogin_server_user
 ;                        ({user}), rlogin_terminal (ansi/{baud})
-;   run_as = {user}      exec as this system user (dmodem-login must be root)
+;   run_as = {user}      exec as this system user (dmodem-login must be root).
+;                        Never root, and never a uid below [system]
+;                        min_uid.  {user} (or another placeholder) is only
+;                        for logins by auth = system, and must give the
+;                        caller's own account; other logins cannot use it
 ;   tty = raw            the line as app_dmodem has it; sane: cooked, echo,
 ;                        CR to LF, for programs that want a terminal
 ;   pass_password = yes  the password in {password} and MODEM_PASSWORD
@@ -554,8 +560,12 @@ fullscreen = auto
 ;                        MODEM_NODE, MODEM_DROPFILE_DIR and MODEM_DROPFILE
 ;                        in the environment.  dorinfo#.def: DORINFO1.DEF to
 ;                        DORINFOF.DEF by the node
-;   dropfile_dir =       where (e.g. /srv/doors/node{node}); default: a new
-;                        directory each time
+;   dropfile_dir =       where (e.g. /srv/doors/node{node}): each run gets
+;                        a new 0700 directory in it, with the files; the
+;                        command gets that directory as {dropfile_dir}.
+;                        Default: a new directory in the temporary
+;                        directory.  Only root must write to dropfile_dir
+;                        (the log tells if group or others can)
 ;   dropfile_lowercase = no  yes: door32.sys..., for doors on Linux
 ;   door_sys_lines = 52  31: the old DOOR.SYS (the rest blank), for doors
 ;                        that do not take the longer one
@@ -601,7 +611,8 @@ label = Change your password
 mode = passwd
 min_password = 8
 
-; a shell of the caller's account (dmodem-login runs as root for run_as)
+; a shell of the caller's account (dmodem-login runs as root for run_as);
+; run_as = {user} works only for logins by auth = system
 [item shell]
 key = S
 label = Shell
@@ -636,6 +647,7 @@ after = menu
 
 ; More items, to copy into items = above.  Each needs its program installed;
 ; run_as = {user} (dmodem-login as root) keeps callers in their own accounts.
+; It works only for logins by auth = system (the system's own accounts).
 
 ; a DOS door under DOSEMU (its command line depends on your DOSEMU's
 ; version and setup: an example to adapt)
@@ -645,7 +657,7 @@ after = menu
 ;dropfile = door.sys dorinfo1.def
 ;dropfile_dir = /srv/doors/lord/node{node}
 ;tty = sane
-;command = cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE"
+;command = cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE $MODEM_DROPFILE_DIR"
 ;after = menu
 
 ; who called last

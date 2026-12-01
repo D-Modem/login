@@ -106,6 +106,8 @@ type settings struct {
 	path       string   // the configuration file's
 	items      []*menuItem
 	backends   []auth.Authenticator
+	// run_as: no account with a lower uid ([system] min_uid)
+	runAsMinUID int
 }
 
 // loadSettings: the configuration file, every section loaded and
@@ -181,6 +183,10 @@ func loadSettings(path string) (*settings, error) {
 			return nil, err
 		}
 		s.backends = append(s.backends, a)
+	}
+
+	if s.runAsMinUID, err = loadMinUID(c.Section("system")); err != nil {
+		return nil, err
 	}
 
 	if s.server, err = loadServer(c.Section("server")); err != nil {
@@ -264,6 +270,11 @@ func loadSettings(path string) (*settings, error) {
 	}
 	if err := checkAccess(s); err != nil {
 		return nil, err
+	}
+	for _, it := range s.items {
+		if strings.Contains(it.runAs, "{") && !contains(s.auth, "system") && !contains(s.auth, "pam") {
+			s.warnings = append(s.warnings, fmt.Sprintf("[item %s] run_as = %s: only logins by auth = system may use it, and [general] auth has no system", it.name, it.runAs))
+		}
 	}
 	if err := checkDropfiles(s); err != nil {
 		return nil, err
@@ -429,6 +440,20 @@ func contains(list []string, s string) bool {
 	return false
 }
 
+// loadMinUID: [system] min_uid, the lowest uid that a PAM login and a
+// run_as account may have (1000 when not set; 1 at the least, as root
+// is never allowed)
+func loadMinUID(sec *config.Section) (int, error) {
+	n, err := sec.Int("min_uid", 1000)
+	if err != nil {
+		return 0, err
+	}
+	if n < 1 {
+		return 0, fmt.Errorf("[system] min_uid: %d (1 or more)", n)
+	}
+	return n, nil
+}
+
 // loadServer: [server], for dmodem-login -serve
 func loadServer(sec *config.Section) (*serverSettings, error) {
 	var err error
@@ -462,5 +487,25 @@ func loadServer(sec *config.Section) (*serverSettings, error) {
 	if !strings.HasPrefix(srv.listen, "/") && !strings.HasPrefix(srv.listen, "tcp:") {
 		return nil, fmt.Errorf("[server] listen: %q (an absolute path, or tcp:host:port)", srv.listen)
 	}
+	if err := srv.checkTrustUser(); err != nil {
+		return nil, err
+	}
 	return srv, nil
+}
+
+// checkTrustUser: an error when trust_user = yes is set and anyone else
+// than the local programs that may use the socket could connect: on a
+// tcp: listener, or with a socket_mode that lets others connect to the
+// socket (as [authd] and [ldapd] refuse)
+func (srv *serverSettings) checkTrustUser() error {
+	if !srv.trustUser {
+		return nil
+	}
+	if strings.HasPrefix(srv.listen, "tcp:") {
+		return fmt.Errorf("[server] trust_user = yes is for a unix socket, not %s", srv.listen)
+	}
+	if srv.socketMode&0o007 != 0 {
+		return fmt.Errorf("[server] trust_user = yes: socket_mode %04o lets anyone connect", srv.socketMode)
+	}
+	return nil
 }

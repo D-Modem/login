@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/D-Modem/login/internal/config"
@@ -164,24 +165,26 @@ func writeDropfiles(cfg *settings, it *menuItem, s *session, deadline time.Time,
 		d.close()
 		return nil, err
 	}
+	// a new directory of its own each time (0700, root's until the files
+	// are in it), under dropfile_dir or the system's temporary directory
+	base := ""
 	if it.dropfileDir != "" {
 		v := s.vars(false)
 		v["node"] = strconv.Itoa(node)
-		d.dir = config.Expand(it.dropfileDir, v, nil)
-		if err := os.MkdirAll(d.dir, 0o755); err != nil {
+		base = config.Expand(it.dropfileDir, v, nil)
+		if err := os.MkdirAll(base, 0o755); err != nil {
 			d.close()
 			return nil, err
 		}
-	} else {
-		if d.dir, err = os.MkdirTemp("", "dmodem-login-node"+strconv.Itoa(node)+"-"); err != nil {
-			d.close()
-			return nil, err
-		}
-		d.tempDir = true
-		if uid >= 0 {
-			os.Chown(d.dir, uid, gid)
+		if w := writableBy(base); w != "" {
+			logf("dropfile_dir %s: writable by %s; use a directory that only root can write to", base, w)
 		}
 	}
+	if d.dir, err = os.MkdirTemp(base, "dmodem-login-node"+strconv.Itoa(node)+"-"); err != nil {
+		d.close()
+		return nil, err
+	}
+	d.tempDir = true
 	minutes, seconds := 1440, 86400 // no limit: a day
 	if !deadline.IsZero() {
 		left := time.Until(deadline)
@@ -214,16 +217,65 @@ func writeDropfiles(cfg *settings, it *menuItem, s *session, deadline time.Time,
 		}
 		path := filepath.Join(d.dir, name)
 		// DOS's line ends: what doors read
-		if err := os.WriteFile(path, []byte(strings.Join(lines, "\r\n")+"\r\n"), 0o600); err != nil {
+		if err := writeOwnedFile(path, []byte(strings.Join(lines, "\r\n")+"\r\n"), uid, gid); err != nil {
 			d.close()
 			return nil, err
 		}
-		if uid >= 0 {
-			os.Chown(path, uid, gid)
-		}
 		d.files = append(d.files, path)
 	}
+	// the directory to the door's user last, when the files are in it
+	if uid >= 0 {
+		if err := os.Lchown(d.dir, uid, gid); err != nil {
+			d.close()
+			return nil, err
+		}
+	}
 	return d, nil
+}
+
+// writeOwnedFile: a new file at path (never one that is there already,
+// and never through a symbolic link) with data in it, mode 0600, then
+// given to uid/gid (if uid is not -1) on its open descriptor
+func writeOwnedFile(path string, data []byte, uid, gid int) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(path)
+		return err
+	}
+	if uid >= 0 {
+		if err := f.Chown(uid, gid); err != nil {
+			f.Close()
+			os.Remove(path)
+			return err
+		}
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
+}
+
+// writableBy: "group", "others" or "group and others" when dir's mode
+// lets them write in it; "" when it does not (or dir cannot be read)
+func writableBy(dir string) string {
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return ""
+	}
+	switch m := fi.Mode().Perm(); {
+	case m&0o022 == 0o022:
+		return "group and others"
+	case m&0o020 != 0:
+		return "group"
+	case m&0o002 != 0:
+		return "others"
+	}
+	return ""
 }
 
 type dropfileInfo struct {

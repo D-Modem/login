@@ -89,6 +89,10 @@ func runExec(t *term.Term, cfg *settings, it *menuItem, s *session, deadline tim
 		if cred, err = credential(u); err != nil {
 			return fmt.Errorf("run_as %s: %v", name, err)
 		}
+		if err := cfg.checkRunAs(it, s, name, int(cred.Uid)); err != nil {
+			logf("%s: refused: user=%s auth=%s: %v", it.name, s.User, s.Auth, err)
+			return err
+		}
 		uid, gid = int(cred.Uid), int(cred.Gid)
 		home = u.HomeDir
 		env = setEnv(env, "HOME", u.HomeDir)
@@ -169,6 +173,30 @@ func runExec(t *term.Term, cfg *settings, it *menuItem, s *session, deadline tim
 		return nil
 	}
 	return err
+}
+
+// checkRunAs: nil when the item may run as the system account name
+// (with uid), an error that says why not otherwise.  A run_as with a
+// {placeholder} in it comes from the caller: it must give the caller's
+// own name, and only a login by PAM (auth = system) proves that the
+// caller owns the system account of that name.  No item runs as root,
+// or as an account with a uid below [system] min_uid.
+func (s *settings) checkRunAs(it *menuItem, sess *session, name string, uid int) error {
+	if strings.Contains(it.runAs, "{") {
+		if via := strings.TrimPrefix(sess.Auth, "upstream:"); via != "system" {
+			return fmt.Errorf("run_as %s: the account of the caller is for logins by auth = system only (this login: %q)", it.runAs, sess.Auth)
+		}
+		if name != sess.User {
+			return fmt.Errorf("run_as %s: gives %q, not the caller's own account %q", it.runAs, name, sess.User)
+		}
+	}
+	if uid == 0 {
+		return fmt.Errorf("run_as %s: %s is root", it.runAs, name)
+	}
+	if uid < s.runAsMinUID {
+		return fmt.Errorf("run_as %s: %s has uid %d < min_uid %d", it.runAs, name, uid, s.runAsMinUID)
+	}
+	return nil
 }
 
 // credential: a user's uid, gid and groups, to run a program as them

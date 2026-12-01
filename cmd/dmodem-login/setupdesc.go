@@ -106,7 +106,7 @@ var setupDescs = map[string]string{
 	// [system]
 	"system":                 "Logins checked against this machine's own accounts through PAM (local users, sssd, Kerberos...).",
 	"system.pam_service":     "The PAM service name: the file in /etc/pam.d that says how to check the password.",
-	"system.min_uid":         "Accounts with a lower user id (system accounts) may not log in.",
+	"system.min_uid":         "Accounts with a lower user id (system accounts) may not log in, and no item can run_as them.",
 	"system.allow_root":      "Whether root may log in.",
 	"system.groups":          "If set, only members of these system groups may log in.",
 	"system.create_command":  "The command that makes a system account for a sign-up: {user} and {pending} in it, the password on its input.",
@@ -226,7 +226,7 @@ var setupDescs = map[string]string{
 	"item.help":               "A line saying what the item is, shown under the full-screen menu.",
 	"item.mode":               "What the item does: run a program, connect to a server, or one of dmodem-login's own.",
 	"item.command":            "The program run on the line (by /bin/sh), for mode = exec.  {user} and the other placeholders work here.",
-	"item.run_as":             "The system user the program runs as (dmodem-login must run as root).",
+	"item.run_as":             "The system user the program runs as (dmodem-login must run as root). Not root, and not below [system] min_uid. {user} is for logins by auth = system only.",
 	"item.tty":                "How the line is set up for the program: raw as it comes, or sane for programs that expect a normal terminal.",
 	"item.pass_password":      "Whether the program gets the caller's password ({password}, MODEM_PASSWORD).",
 	"item.session_file":       "yes: the call's details go in a JSON file the program can read (MODEM_SESSION_FILE).",

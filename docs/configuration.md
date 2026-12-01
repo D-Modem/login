@@ -399,7 +399,7 @@ dropfile = door.sys dorinfo1.def
 dropfile_dir = /srv/doors/lord/node{node}
 security = 20
 tty = sane
-command = cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE"
+command = cd /srv/doors/lord && exec dosemu -dumb -E "lord.bat $MODEM_NODE $MODEM_DROPFILE_DIR"
 after = menu
 ```
 
@@ -413,9 +413,20 @@ and configuration of your DOSEMU.)
 - **User number:** each user gets a number the first time
   (`state_dir/usernumbers`). The user keeps the same number after that.
   This is for doors that keep records for each user by this number.
-- **Directory:** `dropfile_dir` (with `{node}`, `{user}`...), or a new
-  directory each time. Commands get it as `{dropfile_dir}` and
-  `MODEM_DROPFILE_DIR`, and the node as `{node}` and `MODEM_NODE`.
+- **Directory:** each run of a door gets a new directory with mode 0700.
+  With `dropfile_dir` (with `{node}`, `{user}`...), this directory is in
+  `dropfile_dir`. Without `dropfile_dir`, it is in the temporary
+  directory of the system. Commands get the new directory as
+  `{dropfile_dir}` and `MODEM_DROPFILE_DIR`, and the node as `{node}` and
+  `MODEM_NODE`. The files are not directly in `dropfile_dir`. Thus, give
+  the door the path from `{dropfile_dir}` or `{dropfile}`.
+- **Owner:** dmodem-login makes each file as a new file (mode 0600). It
+  does not write to a file that is already there, and it does not follow
+  a symbolic link. With `run_as`, it gives the files and then the
+  directory to that user.
+- **Permissions of `dropfile_dir`:** only root must write to
+  `dropfile_dir`. If the group or other users can write to it,
+  dmodem-login writes a warning in the log.
 - **Time left:** the time that remains in the session at the start (one
   day, without a limit). Then the clock of the door counts down.
 - **Password:** not in the files. Doors do not use it.
@@ -473,7 +484,29 @@ you can copy. Each item must have its program:
 
 They run as the caller (`run_as = {user}`, thus dmodem-login runs as root)
 with a cooked terminal (`tty = sane`). After they end, the caller goes
-back to the menu.
+back to the menu. `run_as = {user}` works only for callers who log in
+with `auth = system` (refer to [run_as](#run_as)).
+
+## run_as
+
+`run_as` runs an exec item as a system user. dmodem-login must run as
+root. Before the program starts, dmodem-login does these checks:
+
+- The account must not be root (uid 0).
+- The uid of the account must be `[system] min_uid` (default `1000`) or
+  more. Set `min_uid` to 1 or more.
+- If `run_as` contains a placeholder (for example, `{user}`), the
+  caller must log in with `auth = system` (PAM), directly or through an
+  upstream menu (`upstream:system`). The name must also be the user name
+  of the caller. A login with a different backend (`file`, `sql`, `ldap`,
+  `callerid`, `guest`) cannot use the item. The reason is that a user
+  name in these backends does not prove that the caller owns the system
+  account with the same name.
+
+If a check fails, dmodem-login does not start the program. It writes the
+reason in the log and shows the menu again. `dmodem-login -check` gives a
+warning for a `run_as` with a placeholder when `[general] auth` does not
+contain `system`.
 
 ## What the selection gets
 
@@ -511,8 +544,8 @@ Each type of selection gets these values in a different way:
   `session_file = yes`, the program also gets all the values as JSON in
   a 0600 file. `MODEM_SESSION_FILE` gives the name of the file.
   dmodem-login removes the file when the program ends. `run_as` runs the
-  program as a system user (dmodem-login must be root). `tty = sane` gives
-  it a cooked terminal.
+  program as a system user (dmodem-login must be root, refer to
+  [run_as](#run_as)). `tty = sane` gives it a cooked terminal.
 - **rlogin**: the RFC 1282 handshake. By default, it sends the password
   as the client user, the user name as the server user and `ansi/{baud}`
   as the terminal. Synchronet, Mystic and other BBSs use this to log in a
@@ -575,3 +608,8 @@ socket_mode = 0600
 `trust_user` trusts each user that can connect. Thus, limit that socket
 to the user of the front menu (`socket_mode`, `socket_group`). Without
 `trust_user`, the other menu asks the caller to log in again.
+
+dmodem-login refuses `trust_user = yes` in these conditions:
+
+- `listen` (or `-listen`) is a `tcp:` address.
+- `socket_mode` lets other users connect (for example, `0666`).
