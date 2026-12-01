@@ -196,3 +196,24 @@ parts:
   server.
 
 `make install-freepbx` installs it.
+
+## Command-line options
+
+| Option | What it does |
+| --- | --- |
+| `-config FILE` | The configuration file. The default is `/etc/asterisk/dmodem-login.conf`. |
+| `-check` | Checks the configuration, then stops. |
+| `-setup` | Opens the setup screens on this terminal (refer to [The sysop's setup](setup.md)). |
+| `-serve` | Serves the sessions on the `[server]` socket (refer to [One server on a unix socket](#one-server-on-a-unix-socket)). |
+| `-listen PATH` | With `-serve`: listens on this unix socket (or `tcp:host:port`) in place of `[server] listen`. |
+| `-authd` | Answers only the auth socket of `[authd]` (refer to [Authentication](authentication.md)). `-serve` also answers it. |
+| `-ldapd` | Answers only the LDAP provider of `[ldapd]` (refer to [The LDAP provider](ldap-provider.md)). `-serve` also answers it. |
+| `-hash` | Reads a password, writes its bcrypt hash for the users file, then stops. |
+| `-init-db` | Makes the users table in the `[sql]` database if it is not there, then stops. If `[sql]` has no `query`, it makes sure that the table of the BBS is there (refer to [Authentication](authentication.md#use-the-users-of-the-bbs)). |
+| `-init-user USER` | With `-init-db`: adds this user if the table does not have the user. dmodem-login reads the password. |
+| `-sysop` | With `-init-user`: also puts the user in `[groups] sysops` in the configuration file. In the table of the BBS, the user also becomes a sysop. |
+| `-rate RATE` | The connect rate, tx/rx bit/s. The default is `$DMODEM_RATE`. |
+| `-dialed NUMBER` | The dialed number. The default is `$DMODEM_DIALED`. |
+| `-callerid NUMBER` | The number of the caller. The default is `$DMODEM_CALLERID`. |
+
+`-upstream` is for internal use only: `-serve` starts each session with it.
