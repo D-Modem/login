@@ -16,8 +16,9 @@ import (
 	"github.com/D-Modem/login/internal/config"
 )
 
-// TestInitDB: dmodem-login -init-db -init-user -sysop makes the table,
-// the user and the [groups] sysops entry; a second run changes nothing
+// TestInitDB: dmodem-login -init-db -init-user -sysop makes the table
+// in the database of [database], the user and the [groups] sysops
+// entry; a second run changes nothing
 func TestInitDB(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "dmodem-login")
@@ -31,9 +32,10 @@ func TestInitDB(t *testing.T) {
 auth = sql
 [groups]
 sysops = alice ; the first sysop
-[sql]
+[database]
 driver = sqlite
-dsn = %s
+database = %s
+[sql]
 query = SELECT password FROM users WHERE username = ? AND enabled = 1
 `, dbPath)), 0o640)
 
@@ -57,7 +59,7 @@ query = SELECT password FROM users WHERE username = ? AND enabled = 1
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := auth.NewSQL(c.Section("sql"))
+	a, err := auth.NewSQL(c.Section("sql"), c.Section("database"))
 	if err != nil {
 		t.Fatal(err)
 	}

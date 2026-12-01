@@ -78,11 +78,17 @@ func main() {
 		os.Exit(2)
 	}
 	if *check {
+		for _, w := range s.warnings {
+			fmt.Printf("%s: warning: %s\n", *config, w)
+		}
 		fmt.Printf("%s: %d menu items, auth %s\n", *config, len(s.items), strings.Join(s.auth, ", "))
 		return
 	}
 	if err := openLog(s.log); err != nil {
 		fmt.Fprintln(os.Stderr, "dmodem-login: log:", err)
+	}
+	for _, w := range s.warnings {
+		logf("configuration: warning: %s", w)
 	}
 	if *authdFlag {
 		os.Exit(runAuthd(s))

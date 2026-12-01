@@ -232,6 +232,33 @@ allow_root = no
 ;remove_command = userdel -r {user}
 ;command_timeout = 30
 
+; The database of [sql]: each part has its own key.  Type each value as
+; it is: dmodem-login escapes the password and the other parts for the
+; driver.  Put a value in "quotes" if it has " ;" or " #" in it (a space
+; and then ; or #), or spaces at its ends.  The password lives here: keep
+; this file 0640
+[database]
+; mysql, mariadb, postgres or sqlite
+driver = mysql
+; the server's name or address (a port after a colon is accepted)
+host = 127.0.0.1
+; the server's port (by default mysql and mariadb 3306, postgres 5432)
+port = 3306
+; a unix socket in place of host and port: for mysql and mariadb, its
+; path; for postgres, its directory
+;socket = /run/mysqld/mysqld.sock
+;socket = /run/postgresql
+; the login on the server
+username = modem
+; the login's password, as it is: no escapes
+password = secret
+; the name of the database on the server; for sqlite, the file's path
+database = bbs
+;database = /var/lib/asterisk/users.db
+; more options of the driver: key=value, with spaces between them
+;options = sslmode=disable
+;options = tls=true
+
 ; SQL: query gets args (user, password, in that order of placeholders) and
 ; returns one column: the stored password, checked as hash says (auto: by
 ; its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none:
@@ -239,9 +266,15 @@ allow_root = no
 ; dmodem-login -init-db makes the users table that these queries use
 ; (username, password, enabled, note), and -init-user its first user
 [sql]
-; mysql (or mariadb), postgres, sqlite
-driver = mysql
-dsn = modem:secret@tcp(127.0.0.1:3306)/bbs
+; the old form of the database: driver (mysql, mariadb, postgres, sqlite)
+; and dsn, the driver's own form.  [database] above takes their place:
+; with [database], they are not used
+;driver = mysql
+;dsn = modem:secret@tcp(127.0.0.1:3306)/bbs
+;dsn = postgres://modem:secret@127.0.0.1/bbs?sslmode=disable
+;dsn = /var/lib/asterisk/users.db
+; the query that returns the stored password, what fills its placeholders
+; (user, password), and how the stored passwords are hashed
 query = SELECT password FROM users WHERE username = ? AND enabled = 1
 args = user
 hash = auto
@@ -267,17 +300,13 @@ update_hash = bcrypt
 ;insert_hash = bcrypt
 ;exists_query = SELECT 1 FROM users WHERE username = ?
 ;delete_query = DELETE FROM users WHERE username = ?
-;driver = postgres
-;dsn = postgres://modem:secret@127.0.0.1/bbs?sslmode=disable
+; for postgres, the queries have $1 and $2 placeholders; for example:
 ;query = SELECT 1 FROM users WHERE username = $1 AND password = crypt($2, password)
 ;args = user password
 ;hash = none
 ;update_query = UPDATE users SET password = crypt($1, gen_salt('bf')) WHERE username = $2
 ;update_args = password user
 ;update_hash = none
-;driver = sqlite
-;dsn = /var/lib/asterisk/users.db
-;query = SELECT password FROM users WHERE username = ?
 
 ; dmodem-login -serve: one dmodem-login for all calls, on a unix socket (or
 ; tcp:host:port).  Each connection gets a session of its own on a new pty,

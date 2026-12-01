@@ -73,13 +73,13 @@ func TestSQLChangePassword(t *testing.T) {
 	db.Close()
 	vals := map[string]string{"driver": "sqlite", "dsn": dbPath,
 		"query": "SELECT password FROM users WHERE username = ?"}
-	a, err := NewSQL(&config.Section{Name: "sql", Vals: vals})
+	a, err := NewSQL(&config.Section{Name: "sql", Vals: vals}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
 	vals["update_query"] = "UPDATE users SET password = ? WHERE username = ?"
-	a, _ = NewSQL(&config.Section{Name: "sql", Vals: vals})
+	a, _ = NewSQL(&config.Section{Name: "sql", Vals: vals}, nil)
 	if err := a.(*SQL).ChangePassword(ctx, nil, "carol", "pw", "carol-new"); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestSQLChangePassword(t *testing.T) {
 		t.Error("no row: no error")
 	}
 	vals["update_args"] = "user nonsense"
-	if _, err := NewSQL(&config.Section{Name: "sql", Vals: vals}); err == nil {
+	if _, err := NewSQL(&config.Section{Name: "sql", Vals: vals}, nil); err == nil {
 		t.Error("update_args nonsense: no error")
 	}
 }
