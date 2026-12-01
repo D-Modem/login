@@ -27,7 +27,7 @@ func TestInitSchemaSQLite(t *testing.T) {
 		"insert_args":  "user password pending",
 		"exists_query": "SELECT 1 FROM users WHERE username = ?",
 		"delete_query": "DELETE FROM users WHERE username = ?",
-	}})
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestInitSchemaServers(t *testing.T) {
 			}
 			ctx := context.Background()
 			a, err := NewSQL(&config.Section{Name: "sql", Vals: map[string]string{
-				"driver": c.driver, "dsn": dsn, "query": c.query, "update_query": c.update}})
+				"driver": c.driver, "dsn": dsn, "query": c.query, "update_query": c.update}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

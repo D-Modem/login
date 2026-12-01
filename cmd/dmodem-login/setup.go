@@ -38,7 +38,7 @@ var kindGroups = []struct {
 	kinds []string
 }{
 	{"Login", []string{"general", "terminal", "callerid", "number", "guest", "signup"}},
-	{"Users", []string{"file", "ldap", "sql", "system", "groups"}},
+	{"Users", []string{"file", "ldap", "sql", "database", "system", "groups"}},
 	{"Menu", []string{"menu", "item", "dropfile"}},
 	{"Dial-up", []string{"ppp_pool", "autoppp", "aol"}},
 	{"Server", []string{"server", "authd", "ldapd"}},
@@ -48,7 +48,7 @@ var kindGroups = []struct {
 var kindTitles = map[string]string{
 	"general": "Login and messages", "terminal": "Terminal detection", "callerid": "Caller ID",
 	"number": "Numbers by caller ID", "guest": "Guest account", "signup": "New accounts (sign-up)",
-	"file": "Users file", "ldap": "LDAP", "sql": "SQL database", "system": "System accounts (PAM)",
+	"file": "Users file", "ldap": "LDAP", "sql": "SQL database", "database": "SQL connection", "system": "System accounts (PAM)",
 	"groups": "Groups", "menu": "The menu", "item": "Menu items", "dropfile": "Door drop files",
 	"ppp_pool": "PPP addresses and DNS", "autoppp": "AutoPPP (dialers)", "aol": "AOL networks",
 	"server": "Server (-serve)", "authd": "Auth socket (authd)", "ldapd": "LDAP provider (ldapd)",

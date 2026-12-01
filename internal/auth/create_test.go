@@ -78,7 +78,7 @@ func sqlUsers(t *testing.T, vals map[string]string) (*SQL, *sql.DB) {
 	for k, v := range vals {
 		all[k] = v
 	}
-	a, err := NewSQL(&config.Section{Name: "sql", Vals: all})
+	a, err := NewSQL(&config.Section{Name: "sql", Vals: all}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestSQLCreateUser(t *testing.T) {
 		for k, v := range bad {
 			vals[k] = v
 		}
-		if _, err := NewSQL(&config.Section{Name: "sql", Vals: vals}); err == nil {
+		if _, err := NewSQL(&config.Section{Name: "sql", Vals: vals}, nil); err == nil {
 			t.Errorf("%v: no error", bad)
 		}
 	}

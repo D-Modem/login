@@ -83,6 +83,7 @@ type serverSettings struct {
 }
 
 type settings struct {
+	warnings []string // about the configuration: told by -check and logged at the start
 	general
 	server     *serverSettings
 	groups     map[string][]string // [groups]: name = members
@@ -167,7 +168,10 @@ func loadSettings(path string) (*settings, error) {
 		case "ldap":
 			a, err = auth.NewLDAP(c.Section("ldap"))
 		case "sql":
-			a, err = auth.NewSQL(c.Section("sql"))
+			a, err = auth.NewSQL(c.Section("sql"), c.Section("database"))
+			if sa, ok := a.(*auth.SQL); ok && sa.Warning != "" {
+				s.warnings = append(s.warnings, sa.Warning)
+			}
 		case "system", "pam":
 			a, err = auth.NewSystem(c.Section("system"))
 		default:

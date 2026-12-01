@@ -81,13 +81,13 @@ func TestBackends(t *testing.T) {
 	db.Close()
 	sa, err := NewSQL(&config.Section{Name: "sql", Vals: map[string]string{
 		"driver": "sqlite", "dsn": dbPath,
-		"query": "SELECT password FROM users WHERE username = ?"}})
+		"query": "SELECT password FROM users WHERE username = ?"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sn, err := NewSQL(&config.Section{Name: "sql", Vals: map[string]string{
 		"driver": "sqlite", "dsn": dbPath, "args": "user password", "hash": "none",
-		"query": "SELECT 1 FROM users WHERE username = ? AND password = '{PLAIN}' || ?"}})
+		"query": "SELECT 1 FROM users WHERE username = ? AND password = '{PLAIN}' || ?"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

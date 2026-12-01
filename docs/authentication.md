@@ -25,7 +25,9 @@ and skips the backend.
   arguments. It returns the stored password, and dmodem-login checks it in
   the same way as for the file. Alternatively, with `hash = none`, a row
   in the result means that the login is correct. Use this for a database
-  that checks passwords itself (`crypt()` in PostgreSQL).
+  that checks passwords itself (`crypt()` in PostgreSQL). The
+  `[database]` section gives the connection to the database. Refer to
+  [The database connection](#the-database-connection).
 - **system** (or **pam**): the accounts of the machine, through PAM.
   Refer to the section below.
 
@@ -34,6 +36,58 @@ and `._@-`). After a wrong login, dmodem-login waits `fail_delay` seconds.
 A login with an unknown user takes the same time as a login with a known
 user. dmodem-login hangs up the call after `attempts` tries or after
 `login_timeout`.
+
+## The database connection
+
+The `[database]` section gives the connection for the `[sql]` backend.
+Each part of the connection has its own key:
+
+| Key | Value |
+|---|---|
+| `driver` | `mysql`, `mariadb`, `postgres` or `sqlite` |
+| `host` | The name or address of the server. You can add the port after a colon (`db.example.org:3307`). |
+| `port` | The port of the server. The default is 3306 (`mysql`, `mariadb`) or 5432 (`postgres`). |
+| `socket` | A unix socket. Use it in place of `host` and `port`. For `mysql` and `mariadb`, the path of the socket (`/run/mysqld/mysqld.sock`). For `postgres`, the directory of the socket (`/run/postgresql`). |
+| `username` | The user name on the server. |
+| `password` | The password on the server. |
+| `database` | The name of the database on the server. For `sqlite`, the path of the file. |
+| `options` | More options of the driver, as `key=value`. Put a space between two options (`sslmode=disable`, `tls=true`). |
+
+Type each value as it is. Do not encode the password. dmodem-login
+encodes all of the parts for the driver when it connects. Thus, a
+password can contain all characters, for example `^`, `@`, `/`, `%`
+and `:`. Put the value in quotes (`"..."`) in these conditions:
+
+- The value contains a space and then `;` or `#`. Without quotes,
+  dmodem-login reads this as the start of a comment.
+- The value has spaces at its start or at its end.
+
+Example:
+
+```ini
+[database]
+driver = postgres
+host = db.example.org
+username = modem
+password = s3cr^t/pass
+database = bbs
+options = sslmode=disable
+```
+
+`dmodem-login -setup` shows these keys in the window **SQL connection**,
+below **Users**.
+
+### The old form: `driver` and `dsn` in `[sql]`
+
+Before `[database]`, `[sql]` had `driver` and `dsn` (the connection in
+the form of the driver). dmodem-login still reads this form when the
+file has no `[database]` section. For a `postgres://` address, dmodem-login
+also encodes a password that is not encoded.
+
+When the file has `[database]`, dmodem-login does not use `driver` and
+`dsn` in `[sql]`. `dmodem-login -check`, `-init-db` and the log then
+show a warning. To stop the warning, remove `driver` and `dsn` from
+`[sql]`.
 
 ## Make the SQL database
 
@@ -44,8 +98,9 @@ Do these steps:
 1. Make the database and a database user. Give the database user the
    permission to make tables in that database. For SQLite, you do not
    have to do this step.
-2. Set `driver` and `dsn` in `[sql]`. Also set `query`. dmodem-login
-   does not start without it.
+2. Set the connection in `[database]`. Refer to
+   [The database connection](#the-database-connection). Also set
+   `query` in `[sql]`. dmodem-login does not start without it.
 3. Run this command:
 
    ```
