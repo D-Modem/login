@@ -131,7 +131,7 @@ func (u *setupUI) groups() []struct {
 // menus: the bar's pull-downs
 func (u *setupUI) menus() []tui.Menu {
 	ms := []tui.Menu{{Label: "File", Items: []tui.MenuItem{
-		{Label: "Save            F10", ID: "save"}, {Label: "Check", ID: "check"},
+		{Label: "Save", ID: "save"}, {Label: "Save and quit   F10", ID: "savequit"}, {Label: "Check", ID: "check"},
 		{Label: "Undo all changes", ID: "revert"}, {Heading: true}, {Label: "Quit             F9", ID: "quit"}}}}
 	for _, g := range u.groups() {
 		m := tui.Menu{Label: g.label}
@@ -430,7 +430,7 @@ func (u *setupUI) frame(open int) *tui.Screen {
 	if top.what == "section" {
 		keys = append(keys, tui.Hint{Key: "Del", Label: "Default"})
 	}
-	keys = append(keys, tui.Hints("F9", "Quit", "F10", "Save")...)
+	keys = append(keys, tui.Hints("F9", "Quit", "F10", "Save+quit")...)
 	d.KeyBar(scr, keys, status)
 	return scr
 }
@@ -483,7 +483,7 @@ func (u *setupUI) run() error {
 		}
 		switch k {
 		case tui.F(10):
-			if _, err := u.save(); err != nil {
+			if done, err := u.saveQuit(); done || err != nil {
 				return err
 			}
 		case tui.F(9):
@@ -523,6 +523,8 @@ func (u *setupUI) command(id string) (bool, error) {
 	case id == "save":
 		_, err := u.save()
 		return false, err
+	case id == "savequit":
+		return u.saveQuit()
 	case id == "check":
 		err := checkConf(u.path, u.doc.String())
 		if err != nil {
@@ -562,7 +564,7 @@ const setupKeys = "↑ ↓ PgUp PgDn Home End, or a letter: move the bar.\n" +
 	"Space: the next of a value's choices (in a list of checkboxes: check one).\n" +
 	"Del: back to the default.\n" +
 	"Esc: back a window.   / or F12 or Alt and a letter: the menus.\n" +
-	"F1: the help of the line.   F10: save.   F9: quit.   ^L: draw again."
+	"F1: the help of the line.   F10: save and quit.   F9: quit.   ^L: draw again."
 
 // open: the window of a kind (its section's, or its named ones')
 func (u *setupUI) open(kind string) {
@@ -994,6 +996,13 @@ func (u *setupUI) save() (bool, error) {
 		u.flash += "  [server] is read when dmodem-login -serve starts: restart it."
 	}
 	return true, nil
+}
+
+// saveQuit: F10. The setup saves the file and ends. If the save does
+// not occur (the check fails and the sysop selects Back, or the write
+// fails), the setup continues.
+func (u *setupUI) saveQuit() (bool, error) {
+	return u.save()
 }
 
 // quit: whether the setup ends (after asking to save what changed)
