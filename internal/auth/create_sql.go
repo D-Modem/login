@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -45,7 +46,7 @@ func (a *SQL) HasUser(ctx context.Context, user string) (bool, bool, error) {
 }
 
 // CreateUser: insert_query with insert_args (user, password, pending as
-// 1 or 0, note), the password as insert_hash says.  An error of the
+// 1 or 0, note, now as Unix seconds), the password as insert_hash says.  An error of the
 // database (for example, a unique key) is not ErrTaken: the database
 // does not say why.
 func (a *SQL) CreateUser(ctx context.Context, acct NewAccount) error {
@@ -75,6 +76,8 @@ func (a *SQL) CreateUser(ctx context.Context, acct NewAccount) error {
 			}
 		case "note":
 			args[i] = acct.Note
+		case "now":
+			args[i] = time.Now().Unix()
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)

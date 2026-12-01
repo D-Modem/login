@@ -141,7 +141,8 @@ func (u *setupUI) choicesFor(sec string, kd *confdoc.Kind, k *confdoc.Key) *choi
 			"password user", "password, then user")
 	case "sql.insert_args":
 		return suggest("user password", "user, then password", "user password pending", "user, password, then pending (1 or 0)",
-			"user password pending note", "user, password, pending, then the note")
+			"user password pending note", "user, password, pending, then the note",
+			"user password pending now", "user, password, pending, then the time (the BBS's)")
 	case "sql.update_args":
 		return suggest("password user", "new password, then user", "user password", "user, then new password",
 			"password user old_password", "new password, user, old password")

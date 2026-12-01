@@ -38,11 +38,11 @@ func TestInitSchemaSQLite(t *testing.T) {
 			t.Fatalf("run %d: %v", i+1, err)
 		}
 	}
-	added, err := s.AddInitialUser(ctx, "sysop", "secret", "init-db")
+	added, err := s.AddInitialUser(ctx, "sysop", "secret", "init-db", false)
 	if err != nil || !added {
 		t.Fatalf("first add: %v %v", added, err)
 	}
-	if added, err = s.AddInitialUser(ctx, "sysop", "other", ""); err != nil || added {
+	if added, err = s.AddInitialUser(ctx, "sysop", "other", "", false); err != nil || added {
 		t.Fatalf("second add: %v %v (want not added)", added, err)
 	}
 	if err := s.Authenticate(ctx, "sysop", "secret"); err != nil {
@@ -64,7 +64,7 @@ func TestInitSchemaSQLite(t *testing.T) {
 	if err := s.RemoveUser(ctx, "bob"); err != nil {
 		t.Error(err)
 	}
-	if _, err := s.AddInitialUser(ctx, "", "x", ""); err == nil {
+	if _, err := s.AddInitialUser(ctx, "", "x", "", false); err == nil {
 		t.Error("an empty user name was added")
 	}
 }
@@ -117,7 +117,7 @@ func TestInitSchemaServers(t *testing.T) {
 				}
 			}
 			for i, want := range []bool{true, false} {
-				if added, err := s.AddInitialUser(ctx, "sysop", "secret", "init-db"); err != nil || added != want {
+				if added, err := s.AddInitialUser(ctx, "sysop", "secret", "init-db", false); err != nil || added != want {
 					t.Fatalf("add %d: %v %v", i+1, added, err)
 				}
 			}

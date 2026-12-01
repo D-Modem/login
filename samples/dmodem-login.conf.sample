@@ -236,8 +236,11 @@ allow_root = no
 ; returns one column: the stored password, checked as hash says (auto: by
 ; its prefix as in [file]; or bcrypt, sha256, sha512, plain).  hash = none:
 ; any row means the login is right (the query checks the password itself).
-; dmodem-login -init-db makes the users table that these queries use
-; (username, password, enabled, note), and -init-user its first user
+; Without query (and the other queries), dmodem-login uses the D-Modem
+; BBS's users table: set the database to the BBS's (bbs init makes the
+; table), and logins, password changes and sign-ups are the BBS's
+; accounts.  dmodem-login -init-db checks that table, and -init-user adds
+; its first user (-sysop: a BBS sysop)
 [sql]
 ; The database: each part has its own key.  Type each value as it is:
 ; dmodem-login escapes the password and the other parts for the driver.
@@ -269,33 +272,42 @@ database = bbs
 ;dsn = postgres://modem:secret@127.0.0.1/bbs?sslmode=disable
 ;dsn = /var/lib/asterisk/users.db
 ; the query that returns the stored password, what fills its placeholders
-; (user, password), and how the stored passwords are hashed
-query = SELECT password FROM users WHERE username = ? AND enabled = 1
-args = user
-hash = auto
+; (user, password), and how the stored passwords are hashed.  Not set:
+; the BBS's (an account that is not locked and has a password)
+;query = SELECT password FROM users WHERE name = ? AND NOT locked AND password <> '!'
+;args = user
+;hash = auto
 ; seconds to wait for the database
 ;timeout = 10
 ; mode = passwd items: update_query sets the password, with update_args
 ; (user, password, old_password, in the order of its placeholders);
 ; update_hash = bcrypt stores a bcrypt hash, none the password as typed
-; (for a query that hashes it).  Without update_query, SQL passwords
-; cannot be changed from the menu
-update_query = UPDATE users SET password = ? WHERE username = ?
-update_args = password user
-update_hash = bcrypt
+; (for a query that hashes it).  Not set: the BBS's when query is not
+; set either; with a query of your own, SQL passwords cannot be changed
+; from the menu without it
+;update_query = UPDATE users SET password = ? WHERE name = ?
+;update_args = password user
+;update_hash = bcrypt
 ; signups: insert_query adds the row of a new account, with insert_args
-; (user, password, pending: 1 or 0, note: signup DATE CALLERID, in the
-; order of its placeholders); insert_hash as update_hash.  For pending =
-; yes, insert_args must have pending (and query must refuse such rows).
-; exists_query (the user) finds a name that is taken (by default query,
-; when args is user); delete_query (the user) takes a row back when a
-; later backend fails
-;insert_query = INSERT INTO users (username, password, enabled) VALUES (?, ?, 1 - ?)
-;insert_args = user password pending
+; (user, password, pending: 1 or 0, note: signup DATE CALLERID, now: the
+; time in Unix seconds, in the order of its placeholders); insert_hash
+; as update_hash.  For pending = yes, insert_args must have pending (and
+; query must refuse such rows: the BBS's account is locked).
+; exists_query (the user) finds a name that is taken; delete_query (the
+; user) takes a row back when a later backend fails.  Not set, with query
+; not set: the BBS's, as here.  With a query of your own: no sign-ups in
+; SQL, exists_query is query (when args is user), and no delete_query
+;insert_query = INSERT INTO users (name, password, locked, created) VALUES (?, ?, ?, ?)
+;insert_args = user password pending now
 ;insert_hash = bcrypt
-;exists_query = SELECT 1 FROM users WHERE username = ?
-;delete_query = DELETE FROM users WHERE username = ?
-; for postgres, the queries have $1 and $2 placeholders; for example:
+;exists_query = SELECT 1 FROM users WHERE name = ?
+;delete_query = DELETE FROM users WHERE name = ?
+; for postgres, the queries have $1, $2 ... placeholders (the BBS's
+; queries have them already).  dmodem-login's own users table (username,
+; password, enabled, note: -init-db makes it when query is set) and a
+; query that checks the password itself:
+;query = SELECT password FROM users WHERE username = ? AND enabled = 1
+;insert_query = INSERT INTO users (username, password, enabled) VALUES (?, ?, 1 - ?)
 ;query = SELECT 1 FROM users WHERE username = $1 AND password = crypt($2, password)
 ;args = user password
 ;hash = none

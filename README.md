@@ -34,7 +34,7 @@ Main menu
 Selection: ppp
 ```
 
-- Logins from a users file, LDAP, SQL (MySQL/MariaDB, PostgreSQL, SQLite) or system accounts through PAM. `dmodem-login -init-db` makes the SQL table ([docs/authentication.md](docs/authentication.md#make-the-sql-database)).
+- Logins from a users file, LDAP, SQL (MySQL/MariaDB, PostgreSQL, SQLite) or system accounts through PAM. By default, SQL uses the users of the D-Modem BBS ([docs/authentication.md](docs/authentication.md#use-the-users-of-the-bbs)).
 - An LDAP provider: other programs (the BBS, a wiki, mail) can use the same users and passwords through LDAP ([docs/ldap-provider.md](docs/ldap-provider.md)).
 - Detection of PPP dialers (AutoPPP and PAP), with a pppd plugin.
 - Support for the classic AOL client when it dials in. dmodem-login emulates AOLnet, SprintNet and Tymnet. Then it connects the line to the AOL host of a BBS.
