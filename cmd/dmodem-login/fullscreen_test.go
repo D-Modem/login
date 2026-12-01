@@ -219,7 +219,7 @@ command = true
 		"m", "m", enter, enter, // Menu items, bbs
 		"\x1b[F", up, enter, "\x15board", enter, // End, Rename
 		esc, esc, //
-		f10, f9,
+		f10, // saves and quits: no F9
 	}, "")
 	f := &keyLine{in: []byte(keys)}
 	d := &tui.Desk{Line: f, Rows: 25, Cols: 80, Charset: tui.UTF8}
@@ -277,5 +277,30 @@ enabled = no
 	}
 	if b2, _ := os.ReadFile(conf); string(b2) != want {
 		t.Errorf("saved after a failed check:\n%s", b2)
+	}
+}
+
+// TestSetupF10SavesAndQuits: F10 saves the file and ends the setup. No
+// key comes after F10. If the setup did not end, the next key read
+// would fail and run would return an error.
+func TestSetupF10SavesAndQuits(t *testing.T) {
+	u, f := setupFor(t, choicesConf)
+	u.doc.Set("general", "attempts", "7")
+	f.in = []byte("\x1b[21~") // F10
+	if err := u.run(); err != nil {
+		t.Fatalf("F10 did not end the setup: %v", err)
+	}
+	if len(f.in) != 0 {
+		t.Errorf("keys not read: %q", f.in)
+	}
+	b, err := os.ReadFile(u.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "attempts = 7") {
+		t.Errorf("not saved:\n%s", b)
+	}
+	if !strings.Contains(f.out.String(), "Save+quit") {
+		t.Errorf("the key bar does not show F10 Save+quit")
 	}
 }

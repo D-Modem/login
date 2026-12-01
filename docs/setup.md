@@ -72,7 +72,9 @@ completes the list:
   - **F1** shows all the help for the line.
   - **/** (or F12, or Alt and a letter) shows the menus.
   - **Esc** goes back one window.
-  - **F10** saves.
+  - **F10** saves the file and stops the setup. If the check fails and
+    you select "Back", the setup does not stop.
+  - **File > Save** saves the file. The setup does not stop.
   - **F9** quits. If there are changes, it asks if you want to save them.
   - `^L` draws the screen again.
 - The descriptions are part of the program. The notes from the sample
