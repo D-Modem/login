@@ -201,6 +201,12 @@ command = env > %s; cat "$MODEM_SESSION_FILE" >> %s; echo args: {user} {baud} {d
 	c := newCaller(t, m)
 	c.expect("Test line")
 	c.expect("login: ")
+	// a password typed at the name prompt: not in the log
+	c.send("Hunter2xyz\r")
+	c.expect("Password: ")
+	c.send("x\r")
+	c.expect("Login incorrect")
+	c.expect("login: ")
 	c.send("alice\r")
 	c.expect("alice\r\nPassword: ")
 	c.send("wrong\r")
@@ -264,12 +270,12 @@ command = env > %s; cat "$MODEM_SESSION_FILE" >> %s; echo args: {user} {baud} {d
 		t.Errorf("session files left: %v", matches)
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "log"))
-	for _, w := range []string{`failed login user="alice"`, "login user=alice auth=file", "start bbs", "end info"} {
+	for _, w := range []string{"failed login user=(unknown)", `failed login user="alice"`, "login user=alice auth=file", "start bbs", "end info"} {
 		if !bytes.Contains(log, []byte(w)) {
 			t.Errorf("no %q in the log:\n%s", w, log)
 		}
 	}
-	if bytes.Contains(log, []byte("secret")) {
+	if bytes.Contains(log, []byte("secret")) || bytes.Contains(log, []byte("Hunter2xyz")) {
 		t.Errorf("the password in the log:\n%s", log)
 	}
 }

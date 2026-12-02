@@ -51,8 +51,12 @@ rate).
   password is in the RTP of the call. Give SRTP (and SIP over TLS) to
   the trunk, or keep the trunk on a network that you trust.
 - **Fix the addresses** (`local:remote` on the command line of pppd,
-  from `[ppp_pool]`). The plugin lets the logged-in peer use the address
-  that pppd gives it.
+  from `[ppp_pool]`). The plugin lets the logged-in peer use only the
+  remote address of the pppd command line. If the command line has no
+  remote address, the peer gets no address. To let the peer use each
+  address that the usual checks of pppd allow, add the privileged pppd
+  option `dmodem-login-any-address`. Earlier versions of the plugin did
+  this by default.
 - The plugin is built for the pppd that agrees with its headers
   (`pppd_version`). When you upgrade pppd, build the plugin again.
 

@@ -424,7 +424,7 @@ func login(t *term.Term, s *settings, sess *session) error {
 			logf("login user=%s auth=%s %v", name, via, sess)
 			return nil
 		}
-		logf("failed login user=%q (%v) %v", name, err, sess)
+		logf("failed login user=%s (%v) %v", auth.LogName(name, err), err, sess)
 		time.Sleep(s.failDelay)
 		if err := t.Write("\r\nLogin incorrect\r\n"); err != nil {
 			return err

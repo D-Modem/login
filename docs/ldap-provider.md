@@ -35,7 +35,11 @@ Use `-ldapd` when `app_dmodem` starts one dmodem-login for each call.
 
 To listen on port 389 or 636, dmodem-login must have the
 `CAP_NET_BIND_SERVICE` capability, or it must run as root. The sample
-unit gives the capability.
+unit runs the provider as the system account `dmodem-login`, and gives it
+this capability only. The account must be able to read
+dmodem-login.conf, the users file and the TLS key. The comments at the
+start of the unit give the commands. For `auth = system`, run the
+provider as root (the comments of the unit tell how).
 
 [The configuration reference](reference.md#ldapd) gives all the keys.
 

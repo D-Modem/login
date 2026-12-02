@@ -12,6 +12,11 @@
   `auth = system`. A name in the users file, SQL or LDAP can be the same
   as the name of a system account. That does not make the caller the
   owner of the system account.
+- A `run_as` program gets only some variables of the environment of
+  dmodem-login: `PATH`, `TERM`, `LANG`, `LANGUAGE`, `LC_*` and `TZ`. It
+  also gets `HOME`, `USER`, `LOGNAME`, `SHELL` and the `MODEM_*`
+  variables of the session. Use the item key `keep_env` to give it more
+  variables. `keep_env = *` gives it all of them.
 - Drop files go in a new 0700 directory for each run. dmodem-login does
   not follow symbolic links when it writes them. Make sure that only root
   can write to `dropfile_dir`.
@@ -57,6 +62,23 @@
   [the LDAP provider](ldap-provider.md).
 - The PAP of AutoPPP sends the password as clear text on the line, as all
   PAP does. On a SIP trunk, use SRTP or a network that you trust.
+- The pppd plugin lets a logged-in peer use only the remote address of
+  the pppd command line (`local:remote`, from `[ppp_pool]`).
 - The log (by default, the auth facility of syslog) records logins,
   failures and selections. It never records passwords. dmodem-login never
   writes the log to the line, because the caller can see the line.
+- After a failed login, the log shows the user name only if a backend
+  knows the account (the password was wrong). For other names, the log
+  shows `(unknown)`, because a caller can type a password at the name
+  prompt by mistake. The log shows a name in quotes, with control
+  characters escaped, and cuts a long name at 64 characters. The LDAP
+  provider does the same for the DN of a failed bind.
+- The daily time limit (`daily_limit`) counts the use of a user name in
+  lower case. Thus `ALICE` and `alice` use one limit, because most
+  backends match names in all cases.
+- The sample systemd units limit each service. The LDAP provider reads
+  requests from the network. Its unit runs it as the system account
+  `dmodem-login`, with only `CAP_NET_BIND_SERVICE`. The auth socket runs
+  as root without other capabilities, with a read-only `/usr` and `/etc`.
+  The `-serve` unit keeps what the menu programs and pppd need. Refer to
+  [Under systemd](running.md#under-systemd).

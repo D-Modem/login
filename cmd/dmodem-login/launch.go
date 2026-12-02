@@ -66,8 +66,13 @@ func launch(t *term.Term, cfg *settings, it *menuItem, s *session, deadline time
 // as quoted shell words
 func runExec(t *term.Term, cfg *settings, it *menuItem, s *session, deadline time.Time, logf func(string, ...any)) error {
 	v := s.vars(it.password)
+	parent := os.Environ()
+	if it.runAs != "" {
+		// another account's program: only the variables of keep_env
+		parent = keepEnv(parent, it.keepEnv)
+	}
 	env := make([]string, 0, 32)
-	for _, e := range os.Environ() {
+	for _, e := range parent {
 		if !strings.HasPrefix(e, "MODEM_") {
 			env = append(env, e)
 		}
@@ -241,6 +246,27 @@ func loginShell(name string) string {
 		}
 	}
 	return ""
+}
+
+// defaultKeepEnv: the variables of dmodem-login's environment that a
+// run_as program gets when its item sets no keep_env
+var defaultKeepEnv = []string{"PATH", "TERM", "LANG", "LANGUAGE", "LC_*", "TZ"}
+
+// keepEnv: the entries of env whose names match one of keep.  A name in
+// keep matches itself; a name that ends in * matches each name that
+// starts with what comes before the *; * alone matches all.
+func keepEnv(env, keep []string) []string {
+	var out []string
+	for _, e := range env {
+		name, _, _ := strings.Cut(e, "=")
+		for _, k := range keep {
+			if p, ok := strings.CutSuffix(k, "*"); (ok && strings.HasPrefix(name, p)) || name == k {
+				out = append(out, e)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // setEnv: env with k set to v, replaced if it was there

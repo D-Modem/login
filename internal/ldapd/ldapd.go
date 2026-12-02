@@ -28,6 +28,8 @@ import (
 	"net"
 	"strings"
 	"sync"
+
+	"github.com/D-Modem/login/internal/auth"
 	"time"
 
 	ber "github.com/go-asn1-ber/asn1-ber"
@@ -441,6 +443,9 @@ func (c *conn) secure() bool {
 	return c.tls || c.local || !c.s.cfg.RequireTLS
 }
 
+// errNotUserDN: a bind name that is not the DN or name of a user
+var errNotUserDN = errors.New("not a user DN")
+
 // bind: a simple bind, as a user, as the service account, or anonymous
 func (c *conn) bind(id int64, op *ber.Packet) bool {
 	reply := func(code uint16, msg string) bool {
@@ -455,11 +460,11 @@ func (c *conn) bind(id int64, op *ber.Packet) bool {
 		return reply(ldap.LDAPResultProtocolError, "LDAPv3 only")
 	}
 	name := str(op.Children[1])
-	auth := op.Children[2]
-	if auth.ClassType != ber.ClassContext || auth.Tag != 0 {
+	simple := op.Children[2]
+	if simple.ClassType != ber.ClassContext || simple.Tag != 0 {
 		return reply(ldap.LDAPResultAuthMethodNotSupported, "simple bind only")
 	}
-	password := str(auth)
+	password := str(simple)
 	if name == "" && password == "" {
 		return reply(ldap.LDAPResultSuccess, "")
 	}
@@ -468,11 +473,13 @@ func (c *conn) bind(id int64, op *ber.Packet) bool {
 		return reply(ldap.LDAPResultUnwillingToPerform, "unauthenticated bind")
 	}
 	if !c.secure() {
-		c.s.cfg.Logf("ldap %s: bind dn=%q without TLS, refused", c.who, name)
+		c.s.cfg.Logf("ldap %s: bind without TLS, refused", c.who)
 		return reply(ldap.LDAPResultConfidentialityRequired, "use StartTLS or ldaps first")
 	}
-	deny := func(why string) bool {
-		c.s.cfg.Logf("ldap %s: bind dn=%q denied (%s)", c.who, name, why)
+	// the DN goes in the log only when it names a known account: a
+	// password typed in the name field must not go in the log
+	deny := func(why error) bool {
+		c.s.cfg.Logf("ldap %s: bind dn=%s denied (%v)", c.who, auth.LogName(name, why), why)
 		time.Sleep(c.s.cfg.FailDelay)
 		return reply(ldap.LDAPResultInvalidCredentials, "")
 	}
@@ -484,7 +491,7 @@ func (c *conn) bind(id int64, op *ber.Packet) bool {
 	if c.s.cfg.ServiceDN != "" && norm != "" {
 		if sdn, _ := NormDN(c.s.cfg.ServiceDN); sdn == norm {
 			if !c.s.cfg.ServiceCheck(password) {
-				return deny("wrong password")
+				return deny(auth.ErrBadPassword)
 			}
 			c.dn, c.server = strings.TrimSpace(name), true
 			c.s.cfg.Logf("ldap %s: bind as the service account", c.who)
@@ -494,13 +501,13 @@ func (c *conn) bind(id int64, op *ber.Packet) bool {
 	user, ok := c.s.userOf(name, norm)
 	if !ok || !c.s.cfg.ValidUser(user) {
 		c.s.cfg.Burn(password)
-		return deny("not a user DN")
+		return deny(errNotUserDN)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	via, err := c.s.cfg.Authenticate(ctx, user, password)
 	cancel()
 	if err != nil {
-		return deny(err.Error())
+		return deny(err)
 	}
 	c.dn, c.user = c.s.userDN(user), user
 	c.s.cfg.Logf("ldap %s: bind user=%s auth=%s", c.who, user, via)

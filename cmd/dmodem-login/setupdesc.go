@@ -227,6 +227,7 @@ var setupDescs = map[string]string{
 	"item.mode":               "What the item does: run a program, connect to a server, or one of dmodem-login's own.",
 	"item.command":            "The program run on the line (by /bin/sh), for mode = exec.  {user} and the other placeholders work here.",
 	"item.run_as":             "The system user the program runs as (dmodem-login must run as root). Not root, and not below [system] min_uid. {user} is for logins by auth = system only.",
+	"item.keep_env":           "For run_as: the variables of dmodem-login's environment that the program gets (NAME* for a prefix, * for all).",
 	"item.tty":                "How the line is set up for the program: raw as it comes, or sane for programs that expect a normal terminal.",
 	"item.pass_password":      "Whether the program gets the caller's password ({password}, MODEM_PASSWORD).",
 	"item.session_file":       "yes: the call's details go in a JSON file the program can read (MODEM_SESSION_FILE).",

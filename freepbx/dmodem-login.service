@@ -17,6 +17,26 @@ StateDirectory=dmodem-login
 Restart=on-failure
 # root, for pppd (its noauth and the routes it adds)
 User=root
+# The menu runs programs on the line: as root, as callers' accounts
+# (run_as), and pppd.  These settings keep what those programs need:
+# setuid programs (no NoNewPrivileges), /dev/ppp, writes to /etc (PAM's
+# password changes, create_command), the routes and firewall of pppd and
+# its ip-up scripts, and the callers' home directories.  CAP_SYS_ADMIN
+# stays in the bounding set: without it, systemd also sets
+# NoNewPrivileges.  If no item runs as a caller's account, also set
+# ProtectHome=read-only.
+ProtectSystem=yes
+PrivateTmp=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=~CAP_SYS_PTRACE CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_WAKE_ALARM CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_LINUX_IMMUTABLE CAP_BPF CAP_PERFMON CAP_SYSLOG CAP_BLOCK_SUSPEND CAP_SYS_PACCT
 
 [Install]
 WantedBy=multi-user.target

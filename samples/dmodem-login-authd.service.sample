@@ -1,6 +1,9 @@
 # /etc/systemd/system/dmodem-login-authd.service - dmodem-login's auth socket
 # alone ([authd]), for the BBS's other logins, where dmodem-login runs from
 # app_dmodem a call at a time and not as -serve (which answers it too)
+#
+# The auth socket only checks passwords: it runs no programs and writes no
+# files.  The settings below give it only what it needs.
 [Unit]
 Description=dmodem-login: the auth socket for the BBS
 Before=bbs.service
@@ -11,8 +14,36 @@ RuntimeDirectory=dmodem-login
 RuntimeDirectoryMode=0755
 Restart=on-failure
 # root for auth = system (PAM's pam_unix); otherwise a user of its own
-# that can read dmodem-login.conf and the users file
+# that can read dmodem-login.conf and the users file (then remove
+# CapabilityBoundingSet=)
 User=root
+# root without the other capabilities: read the files of other accounts
+# (the users file, /etc/shadow), give the socket its socket_group, and
+# PAM's audit records
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_CHOWN CAP_AUDIT_WRITE
+NoNewPrivileges=yes
+# /usr and /etc read-only; /var stays writable for log = a file
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# the [ldap] and [sql] servers, unix sockets (the socket, syslog, the
+# database's socket), netlink (PAM modules that look up addresses)
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

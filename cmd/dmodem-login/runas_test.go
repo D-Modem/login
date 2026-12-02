@@ -192,3 +192,27 @@ func TestRunAsWarning(t *testing.T) {
 		t.Errorf("no warning: %q", s.warnings)
 	}
 }
+
+// TestKeepEnv: a run_as program gets only the variables of keep_env
+// (PATH, TERM, the locale and TZ when the item sets none); * keeps all
+func TestKeepEnv(t *testing.T) {
+	env := []string{"PATH=/usr/bin", "LC_ALL=C", "LD_PRELOAD=x.so", "DMODEM_RATE=1", "SECRET=y", "TERM=ansi"}
+	got := strings.Join(keepEnv(env, defaultKeepEnv), " ")
+	if got != "PATH=/usr/bin LC_ALL=C TERM=ansi" {
+		t.Errorf("default: %s", got)
+	}
+	if got := strings.Join(keepEnv(env, []string{"DMODEM_*", "SECRET"}), " "); got != "DMODEM_RATE=1 SECRET=y" {
+		t.Errorf("DMODEM_* SECRET: %s", got)
+	}
+	if got := keepEnv(env, []string{"*"}); len(got) != len(env) {
+		t.Errorf("*: %v", got)
+	}
+	if got := keepEnv(env, nil); len(got) != 0 {
+		t.Errorf("none: %v", got)
+	}
+	sec := &config.Section{Vals: map[string]string{"command": "true", "keep_env": "PATH DMODEM_*"}}
+	it, err := loadItem("door", sec)
+	if err != nil || strings.Join(it.keepEnv, " ") != "PATH DMODEM_*" {
+		t.Errorf("keep_env: %v %v", it, err)
+	}
+}

@@ -97,7 +97,7 @@ command = true
 		t.Errorf("a wrong password:\n%s", out)
 	}
 	out := pap(a, "alice", "secret")
-	if !strings.Contains(out, "auth=1 maxconnect=35") || !strings.Contains(out, "address=1") {
+	if !strings.Contains(out, "auth=1 maxconnect=35") || !strings.Contains(out, "address=1 other=0") {
 		t.Errorf("the right one:\n%s", out)
 	}
 	if a.sess.User != "alice" || a.sess.Auth != "file" || a.lim == nil {
@@ -105,6 +105,16 @@ command = true
 	}
 	if out := pap(a, "alice", "secret"); !strings.Contains(out, "auth=0") {
 		t.Errorf("a second login in a call:\n%s", out)
+	}
+	a.close()
+
+	// no remote address in pppd's options: the peer gets no address
+	a, _ = startPPPAuth(s, &session{})
+	cmd := exec.Command(host, plugin, "alice", "secret", a.path())
+	cmd.Env = append(os.Environ(), "HOST_NO_REMOTE=1")
+	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "auth=1") ||
+		!strings.Contains(string(out), "address=0 other=0") {
+		t.Errorf("no remote address: %v\n%s", err, out)
 	}
 	a.close()
 
@@ -155,7 +165,7 @@ command = true
 	// LCP Configure-Request, as a dialer sends it
 	c.send("\x7e\xff\x7d\x23\xc0\x21\x7d\x21\x7d\x21\x7d\x20\x7d\x34")
 	got := c.expect("pppd saw")
-	if !strings.Contains(got, "auth=1 maxconnect=59") || !strings.Contains(got, "address=1") {
+	if !strings.Contains(got, "auth=1 maxconnect=59") || !strings.Contains(got, "address=1 other=0") {
 		t.Errorf("pppd's login:\n%q", got)
 	}
 	c.expect("dialed=5551000 socket=yes")
