@@ -2,6 +2,8 @@
 
 # dmodem-login
 
+[![part of D-Modem suite](https://raw.githubusercontent.com/D-Modem/brand/main/badges/d-modem-suite.svg)](https://github.com/D-Modem)
+
 dmodem-login is a login and a menu for dial-up callers. When the modems
 connect, the caller sees dmodem-login first.
 
