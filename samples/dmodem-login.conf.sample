@@ -93,7 +93,9 @@ user_pattern = ^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$
 ; {time_left} (whole minutes) shows what is left, e.g. in [menu] prompt
 time_limit = 0
 daily_limit = 0
-; where the usage, the last callers and the nodes are kept
+; where the usage, the last callers, the call statistics and the nodes
+; are kept.  Not set: systemd's $STATE_DIRECTORY (StateDirectory=), else
+; /var/lib/dmodem-login
 state_dir = /var/lib/dmodem-login
 ; these long before the limit, the message is written on the line in the
 ; middle of a running selection (not one with time_warning = no), once
@@ -509,6 +511,9 @@ fullscreen = auto
 ;          callers       built in: the last callers (count = 10), the time,
 ;                        user and rate of each login (state_dir/callers,
 ;                        the latest 200; kept only with such an item)
+;          stats         built in: the caller's own call statistics: the
+;                        time and bytes of each protocol, and the last 5
+;                        calls (state_dir/stats; always kept)
 ;          setup         built in: the sysop's setup, dmodem-login.conf on
 ;                        full screens (as dmodem-login -setup); needs users
 ;                        or groups
@@ -545,6 +550,10 @@ fullscreen = auto
 ;                        first, MODEM_* NAME=value lines and an empty line
 ;                        (the password only with pass_password), for
 ;                        dmodem-login -serve or any program that reads it
+;   protocol = ppp       the protocol that the time and bytes of the item
+;                        count in, in the caller's call statistics (one
+;                        word).  Not set: its mode (exec, tcp, telnet,
+;                        rlogin), or handoff for handoff = yes
 ;   handoff = no         unix with header = yes: yes hands the server the
 ;                        caller's line itself (SCM_RIGHTS, with the header)
 ;                        instead of copying bytes to it; the server gives
@@ -608,6 +617,8 @@ min_baud = 9600
 label = PPP (dial-up networking)
 ; no time warning in the middle of PPP's frames
 time_warning = no
+; its time counts in ppp in the caller's call statistics
+protocol = ppp
 mode = exec
 command = exec /usr/sbin/pppd nodetach noauth local lock passive {ppp_local}:{ppp_remote} ms-dns {ppp_dns} ms-dns {ppp_dns2} ipparam {user}
 
@@ -675,6 +686,13 @@ after = menu
 ;label = Last callers
 ;mode = callers
 ;count = 10
+
+; the caller's own calls: the time and bytes of each protocol, and the
+; last 5 calls
+;[item stats]
+;key = ST
+;label = Your calls
+;mode = stats
 
 ; the sysop's setup, on the line: the configuration on full screens
 ;[item setup]

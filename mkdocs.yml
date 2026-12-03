@@ -19,6 +19,7 @@ nav:
   - Setup screens: setup.md
   - Authentication: authentication.md
   - LDAP provider: ldap-provider.md
+  - Call statistics: statistics.md
   - PPP: ppp.md
   - Dial-up network: dialup-network.md
   - AOL callers: aol.md

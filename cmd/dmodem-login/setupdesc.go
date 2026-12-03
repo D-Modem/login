@@ -256,6 +256,7 @@ var setupDescs = map[string]string{
 	"item.time_warning":       "Whether time warnings are written on the line while this item runs (no for PPP, where they would break the link).",
 	"item.min_password":       "The shortest new password the Change password item accepts.",
 	"item.count":              "How many callers the Last callers item shows.",
+	"item.protocol":           "The protocol that the time and bytes of this item count in, in the call statistics of the caller (such as ppp).  Not set: the item's mode.",
 }
 
 // setupDesc: a section's (key "") or key's description, "" none

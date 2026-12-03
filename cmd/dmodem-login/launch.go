@@ -49,16 +49,30 @@ func launch(t *term.Term, cfg *settings, it *menuItem, s *session, deadline time
 		return changePasswordItem(t, cfg, it, s, deadline)
 	case "callers":
 		return callersItem(t, cfg, it)
+	case "stats":
+		return statsItem(t, cfg, s)
 	case "setup":
 		return setupItem(t, cfg, it, s, deadline)
-	case "exec":
-		return runExec(t, cfg, it, s, deadline, logf)
-	default:
-		if it.handoff {
-			return runHandoff(t, it, s, deadline)
-		}
-		return runTCP(t, it, s, deadline)
 	}
+	// the item's time and bytes count in its protocol, then the menu's
+	// in login again
+	if s.stats != nil {
+		s.stats.begin(itemProtocol(it), s.stats.partCounted(it))
+		defer s.stats.begin("login", true)
+	}
+	switch {
+	case it.mode == "exec":
+		return runExec(t, cfg, it, s, deadline, logf)
+	case it.handoff:
+		in, out, told, err := runHandoff(t, it, s, deadline)
+		// the server has the line: only what it tells counts (but for
+		// the server of -serve, which sees all)
+		if s.stats != nil && !s.stats.counts {
+			s.stats.told(in, out, told)
+		}
+		return err
+	}
+	return runTCP(t, it, s, deadline)
 }
 
 // runExec: the command under /bin/sh -c on the caller's line, the
@@ -414,6 +428,7 @@ func runTCP(t *term.Term, it *menuItem, s *session, deadline time.Time) error {
 		if n <= 0 || err != nil {
 			return term.ErrHangup
 		}
+		t.CountIn(n)
 		b := buf[:n]
 		if tn != nil {
 			b = tn.Encode(b)

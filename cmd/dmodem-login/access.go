@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -165,6 +166,16 @@ type limitSettings struct {
 	warningMessage string
 }
 
+// defaultStateDir: state_dir when the configuration does not set it: the
+// first directory of $STATE_DIRECTORY (systemd's StateDirectory=), else
+// /var/lib/dmodem-login
+func defaultStateDir() string {
+	if d, _, _ := strings.Cut(os.Getenv("STATE_DIRECTORY"), ":"); d != "" {
+		return d
+	}
+	return "/var/lib/dmodem-login"
+}
+
 // loadAccess: the time limits and warnings of [general], [groups],
 // [guest], [signup] and [callerid] and its [number ...] sections
 func loadAccess(c *config.File, s *settings) error {
@@ -176,7 +187,7 @@ func loadAccess(c *config.File, s *settings) error {
 	if s.limits.dailyLimit, err = g.Duration("daily_limit", 0); err != nil {
 		return err
 	}
-	s.limits.stateDir = g.Get("state_dir", "/var/lib/dmodem-login")
+	s.limits.stateDir = g.Get("state_dir", defaultStateDir())
 	if s.limits.warnings, err = g.Durations("time_warning", "2m"); err != nil {
 		return err
 	}

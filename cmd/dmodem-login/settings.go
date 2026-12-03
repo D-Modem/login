@@ -70,6 +70,7 @@ type menuItem struct {
 	doorSysLines  int      // DOOR.SYS: 52, or 31 (the rest blank)
 	dropfileLower bool     // the files' names in lower case
 	count         int      // mode = callers: how many
+	protocol      string   // the protocol its time and bytes count in ("": by its mode)
 }
 
 // serverSettings: [server], for dmodem-login -serve
@@ -341,8 +342,12 @@ func loadItem(name string, sec *config.Section) (*menuItem, error) {
 		it.keepEnv = config.Fields(sec.Get("keep_env", ""))
 	}
 	it.tty = strings.ToLower(sec.Get("tty", "raw"))
+	it.protocol = strings.ToLower(strings.TrimSpace(sec.Get("protocol", "")))
+	if strings.ContainsAny(it.protocol, " \t/\\") || len(it.protocol) > 32 {
+		return nil, fmt.Errorf("[item %s] protocol: %q (one word)", name, it.protocol)
+	}
 	defAfter := "hangup"
-	if m := strings.ToLower(sec.Get("mode", "")); m == "passwd" || m == "callers" || m == "setup" {
+	if m := strings.ToLower(sec.Get("mode", "")); m == "passwd" || m == "callers" || m == "stats" || m == "setup" {
 		// a password changed is no reason to hang up
 		defAfter = "menu"
 	}
@@ -399,7 +404,7 @@ func loadItem(name string, sec *config.Section) (*menuItem, error) {
 		return nil, err
 	}
 	switch it.mode {
-	case "passwd", "callers":
+	case "passwd", "callers", "stats":
 		// built in: no command, no server
 	case "setup":
 		// the configuration changed from the line: for some only
@@ -424,7 +429,7 @@ func loadItem(name string, sec *config.Section) (*menuItem, error) {
 			return nil, fmt.Errorf("[item %s] path: %q (an absolute path)", name, it.path)
 		}
 	default:
-		return nil, fmt.Errorf("[item %s] mode: %q (exec, tcp, unix, telnet, rlogin, passwd, callers or setup)", name, it.mode)
+		return nil, fmt.Errorf("[item %s] mode: %q (exec, tcp, unix, telnet, rlogin, passwd, callers, stats or setup)", name, it.mode)
 	}
 	if it.tty != "raw" && it.tty != "sane" {
 		return nil, fmt.Errorf("[item %s] tty: %q (raw or sane)", name, it.tty)

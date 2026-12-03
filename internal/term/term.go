@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -38,6 +39,23 @@ type Term struct {
 	// the terminal may be a Commodore's: a key only one sends ends a line
 	// with ErrPETSCII
 	WatchPETSCII bool
+	// the bytes that went through the menu: read from the caller (in) and
+	// written to the caller (out)
+	bytesIn, bytesOut atomic.Int64
+}
+
+// CountIn adds n to the bytes read from the caller.  Use it for a read
+// that is not done by Term (a relay that reads In itself).
+func (t *Term) CountIn(n int) {
+	if n > 0 {
+		t.bytesIn.Add(int64(n))
+	}
+}
+
+// Bytes gives the bytes that went through the menu since the start: the
+// bytes read from the caller and the bytes written to the caller.
+func (t *Term) Bytes() (in, out int64) {
+	return t.bytesIn.Load(), t.bytesOut.Load()
 }
 
 // SetPETSCII: the line a Commodore's from here on, in its lower/upper
@@ -154,6 +172,9 @@ func (t *Term) WriteRaw(s string) error {
 		if err != nil {
 			return ErrHangup
 		}
+		if n > 0 {
+			t.bytesOut.Add(int64(n))
+		}
 		b = b[n:]
 	}
 	return nil
@@ -209,6 +230,7 @@ func (t *Term) ReadOne(d time.Duration) (byte, error) {
 		if n <= 0 || err != nil {
 			return 0, ErrHangup
 		}
+		t.bytesIn.Add(1)
 		return b[0], nil
 	}
 }
