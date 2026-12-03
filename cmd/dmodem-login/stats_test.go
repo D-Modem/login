@@ -46,6 +46,16 @@ func TestStatsKeepsLastCalls(t *testing.T) {
 		!st.Calls[statsKeptCalls-1].Start.Equal(start.Add(time.Duration(n-1)*time.Hour)) {
 		t.Errorf("calls kept: %+v", st.Calls)
 	}
+	// every call is in the .calls file, the oldest first
+	all, err := os.ReadFile(callsPath(dir, "alice"))
+	lines := strings.Split(strings.TrimSpace(string(all)), "\n")
+	if err != nil || int64(len(lines)) != n || !strings.Contains(lines[0], `"start":"2026-12-03T20:00:00Z"`) ||
+		!strings.Contains(lines[n-1], `"modulation":"V.34"`) {
+		t.Errorf("all the calls: %v\n%s", err, all)
+	}
+	if fi, err := os.Stat(callsPath(dir, "alice")); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("the calls file: %v %v", fi, err)
+	}
 	if fi, err := os.Stat(statsPath(dir, "alice")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("the file: %v %v", fi, err)
 	}
@@ -133,7 +143,7 @@ func TestCallStatsParts(t *testing.T) {
 	if _, err := os.Stat(statsPath(dir, "guest")); err == nil {
 		t.Error("a guest's statistics kept")
 	}
-	if entries, _ := os.ReadDir(filepath.Join(dir, "stats")); len(entries) != 1 {
+	if entries, _ := os.ReadDir(filepath.Join(dir, "stats")); len(entries) != 2 {
 		t.Errorf("stats files: %v", entries)
 	}
 }

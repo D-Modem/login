@@ -513,7 +513,7 @@ fullscreen = auto
 ;                        the latest 200; kept only with such an item)
 ;          stats         built in: the caller's own call statistics: the
 ;                        time and bytes of each protocol, and the last 5
-;                        calls (state_dir/stats; always kept)
+;                        calls (state_dir/stats, which keeps all the calls)
 ;          setup         built in: the sysop's setup, dmodem-login.conf on
 ;                        full screens (as dmodem-login -setup); needs users
 ;                        or groups

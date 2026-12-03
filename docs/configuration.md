@@ -470,7 +470,7 @@ because all callers see the list.
 
 
 dmodem-login keeps the connected time and the bytes of each user, by
-protocol, and the last 5 calls of each user, in `state_dir/stats`. A
+protocol, and all the calls of each user, in `state_dir/stats`. A
 `mode = stats` item shows them to the caller. Refer to
 [statistics.md](statistics.md).
 

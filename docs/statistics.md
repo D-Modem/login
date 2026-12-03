@@ -7,8 +7,8 @@ statistics show:
 - The total connected time.
 - The total bytes from the caller and to the caller.
 
-The statistics also keep the last 5 calls of each user. For each call,
-they show:
+The statistics also keep all the calls of each user. The caller sees the
+last 5. For each call, they show:
 
 - The connect rate (`tx/rx` bit/s).
 - The modulation (for example, V.34) and the error correction and
@@ -45,9 +45,18 @@ file is a JSON object:
 }
 ```
 
-The newest call is the last in `calls`. The file has the mode 0600.
-dmodem-login locks the file when it adds a call. Thus calls that occur at
-the same time do not lose data.
+The newest call is the last in `calls`. This file keeps only the last 5
+calls, for the `mode = stats` item.
+
+dmodem-login also keeps all the calls of each user in
+`state_dir/stats/USER.calls`. Each line of this file is one call, as a
+JSON object with the same fields as an item of `calls`. The oldest call
+is the first line. dmodem-login does not delete or trim this file. To
+keep it small, you can move or compress old files yourself.
+
+The files have the mode 0600. dmodem-login locks `USER.json` when it adds
+a call to the two files. Thus calls that occur at the same time do not
+lose data.
 
 dmodem-login does not keep statistics for the guest account, or for a
 call without a login. A login by AOL is not a dmodem-login login: the AOL

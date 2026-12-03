@@ -26,8 +26,11 @@ import (
 // (USER as the usage file names it: in lower case).  The file has the
 // totals of each protocol (the calls that used it, the connected seconds
 // and the bytes each way) and the last statsKeptCalls calls (the rate, the
-// modulation, the bytes and the start and end of each).  Concurrent calls
-// of a user add to it under a lock.
+// modulation, the bytes and the start and end of each), for the stats
+// item to show.  Every call is also added, as one JSON line, to
+// state_dir/stats/USER.calls, which is never trimmed: it keeps all the
+// calls of the user.  Concurrent calls of a user add to both under the
+// lock of the .json file.
 //
 // A protocol is what carried the caller's bytes for a part of the call:
 // "login" for the login and the menu of dmodem-login itself, "ppp" for
@@ -37,7 +40,8 @@ import (
 // through it, except under -serve on a pty, where the server counts all
 // the bytes of the call; else such a part has bytes_counted = false.
 
-// statsKeptCalls: how many calls of each user are kept
+// statsKeptCalls: how many calls of each user the .json file keeps (the
+// .calls file keeps them all)
 const statsKeptCalls = 5
 
 // protoTotal: the totals of one protocol of a user
@@ -72,6 +76,30 @@ type userStats struct {
 // statsPath: the stats file of user in dir (state_dir)
 func statsPath(dir, user string) string {
 	return filepath.Join(dir, "stats", url.PathEscape(usageKey(user))+".json")
+}
+
+// callsPath: the file of all the calls of user in dir (state_dir), one
+// JSON line each
+func callsPath(dir, user string) string {
+	return filepath.Join(dir, "stats", url.PathEscape(usageKey(user))+".calls")
+}
+
+// appendCall: rec as a line at the end of the file of all the calls of
+// user (the caller holds the lock of the user's stats)
+func appendCall(dir, user string, rec callRecord) error {
+	b, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(callsPath(dir, user), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(b, '\n'))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // readStats: the stats of user; empty stats when there is no file
@@ -131,6 +159,9 @@ func addStats(dir, user string, parts map[string]*protoTotal, rec callRecord) er
 		t.BytesIn += pt.BytesIn
 		t.BytesOut += pt.BytesOut
 		t.Uncounted += pt.Uncounted
+	}
+	if err := appendCall(dir, user, rec); err != nil {
+		return err
 	}
 	st.Calls = append(st.Calls, rec)
 	if len(st.Calls) > statsKeptCalls {
