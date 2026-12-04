@@ -245,6 +245,7 @@ func pipe(t *term.Term, c net.Conn) int64 {
 			return n
 		}
 		n += int64(k)
+		t.CountIn(k)
 		if _, err := c.Write(buf[:k]); err != nil {
 			return n
 		}

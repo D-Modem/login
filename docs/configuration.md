@@ -466,6 +466,14 @@ first. If there is such an item, dmodem-login records each login in
 `state_dir/callers` (the latest 200). It does not record the caller ID,
 because all callers see the list.
 
+## Call statistics
+
+
+dmodem-login keeps the connected time and the bytes of each user, by
+protocol, and all the calls of each user, in `state_dir/stats`. A
+`mode = stats` item shows them to the caller. Refer to
+[statistics.md](statistics.md).
+
 ## More items
 
 

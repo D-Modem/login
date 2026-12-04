@@ -231,6 +231,7 @@ func (u *setupUI) choicesFor(sec string, kd *confdoc.Kind, k *confdoc.Key) *choi
 			"unix", "a unix socket, raw (path)",
 			"passwd", "built in: change your password",
 			"callers", "built in: the last callers",
+			"stats", "built in: the caller's own call statistics",
 			"setup", "built in: this setup (sysops only)")
 	case "item.tty":
 		return closed("raw", "the line as it is", "sane", "a normal terminal: echo, CR to LF")

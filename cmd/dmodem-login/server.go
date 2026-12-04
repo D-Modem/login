@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -329,17 +330,32 @@ func serveConn(conn net.Conn, srv *serverSettings, self, config string, track fu
 		logf("%s: %v", who, err)
 		return
 	}
+	// the session asks for the bytes of the call on a socket of its own
+	// (fd 3): all of them go through here
+	var in, out atomic.Int64
+	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		master.Close()
+		slave.Close()
+		logf("%s: %v", who, err)
+		return
+	}
+	mine, theirs := os.NewFile(uintptr(fds[0]), "counter"), os.NewFile(uintptr(fds[1]), "counter")
+	defer mine.Close()
 	cmd := exec.Command(self, "-config", config, "-upstream="+strconv.FormatBool(srv.trustUser))
-	cmd.Env = env
+	cmd.Env = append(env, "DMODEM_LOGIN_COUNTER_FD=3")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
+	cmd.ExtraFiles = []*os.File{theirs}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 	err = cmd.Start()
 	slave.Close()
+	theirs.Close()
 	if err != nil {
 		master.Close()
 		logf("%s: %v", who, err)
 		return
 	}
+	go answerCounter(mine, in.Load, out.Load)
 	logf("%s: session pid %d", who, cmd.Process.Pid)
 	track(master, true)
 
@@ -347,16 +363,42 @@ func serveConn(conn net.Conn, srv *serverSettings, self, config string, track fu
 	hangup := func() { once.Do(func() { master.Close() }) }
 	// the caller to the session; the caller gone hangs it up
 	go func() {
-		io.Copy(master, conn)
+		io.Copy(master, countingReader{conn, &in})
 		hangup()
 	}()
 	// the session to the caller, until the pty is hung up or the session
 	// has ended and its last bytes are out (EIO)
-	io.Copy(conn, master)
+	io.Copy(countingWriter{conn, &out}, master)
 	cmd.Wait()
 	hangup()
 	track(master, false)
 	logf("%s: session pid %d ended", who, cmd.Process.Pid)
+}
+
+// countingReader: r, its bytes added to n
+type countingReader struct {
+	r io.Reader
+	n *atomic.Int64
+}
+
+// Read reads from r and counts what it read.
+func (c countingReader) Read(p []byte) (int, error) {
+	k, err := c.r.Read(p)
+	c.n.Add(int64(k))
+	return k, err
+}
+
+// countingWriter: w, its bytes added to n
+type countingWriter struct {
+	w io.Writer
+	n *atomic.Int64
+}
+
+// Write writes to w and counts what it wrote.
+func (c countingWriter) Write(p []byte) (int, error) {
+	k, err := c.w.Write(p)
+	c.n.Add(int64(k))
+	return k, err
 }
 
 // serveLine: the session on a line handed over with the header (the

@@ -114,6 +114,8 @@ func (b *handoffBBS) serve(c *net.UnixConn) {
 		}
 		if s == "quit\r" {
 			fmt.Fprintf(tty, "bye %s\r\n", user)
+			// the bytes of the session, as the BBS tells them
+			fmt.Fprintf(c, "BYTES_FROM_CALLER=1000\nBYTES_TO_CALLER=2000\n")
 			return
 		}
 		fmt.Fprintf(tty, "%s:%s\n", user, s)
@@ -144,6 +146,7 @@ func TestServeHandoff(t *testing.T) {
 log = %s
 auth = file
 fail_delay = 0
+state_dir = %s
 [file]
 path = %s
 [server]
@@ -162,7 +165,7 @@ key = T
 label = The line
 command = case "$(tty)" in /dev/pts/*) echo "on a terminal";; *) echo "not a terminal";; esac
 after = menu
-`, filepath.Join(dir, "server.log"), filepath.Join(dir, "users"), sock, callers, bbsSock)), 0o600)
+`, filepath.Join(dir, "server.log"), filepath.Join(dir, "state"), filepath.Join(dir, "users"), sock, callers, bbsSock)), 0o600)
 	bbs := serveHandoffBBS(t, bbsSock)
 	startServe(t, dir, conf, sock)
 
@@ -265,6 +268,34 @@ after = menu
 	}
 	if n := bbs.max.Load(); n != callers {
 		t.Errorf("%d callers in the BBS at once, want %d", n, callers)
+	}
+	// each caller's statistics: the BBS's bytes in handoff, the menu's in
+	// login, the line's rate
+	for i := 0; i < callers; i++ {
+		user := fmt.Sprintf("user%d", i)
+		var st *userStats
+		for until := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			st, _ = readStats(filepath.Join(dir, "state"), user)
+			if len(st.Calls) == 1 || time.Now().After(until) {
+				break
+			}
+		}
+		h, lg := st.Protocols["handoff"], st.Protocols["login"]
+		if len(st.Calls) != 1 || h == nil || lg == nil {
+			t.Errorf("%s's statistics: %+v", user, st)
+			continue
+		}
+		if h.Calls != 1 || h.BytesIn != 1000 || h.BytesOut != 2000 || h.Uncounted != 0 {
+			t.Errorf("%s in handoff: %+v", user, h)
+		}
+		if exec := st.Protocols["exec"]; exec == nil || lg.BytesIn == 0 || lg.BytesOut == 0 {
+			t.Errorf("%s in login and exec: %+v %+v", user, lg, exec)
+		}
+		c := st.Calls[0]
+		if c.Rate != "33600/33600" || c.BytesIn < 1000 || c.BytesOut < 2000 || c.BytesCounted ||
+			!c.End.After(c.Start) || strings.Join(c.Protocols, " ") != "login exec handoff" {
+			t.Errorf("%s's call: %+v", user, c)
+		}
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "server.log"))
 	if n := strings.Count(string(log), "on the line handed over"); n != callers {

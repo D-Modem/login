@@ -107,6 +107,7 @@ func main() {
 		os.Exit(serve(s, *config))
 	}
 	handleSignals()
+	serveCounter = parentCounter()
 	connected := time.Now()
 	if e, err := strconv.ParseInt(os.Getenv("DMODEM_CONNECTED"), 10, 64); err == nil && e > 0 {
 		connected = time.Unix(e, 0)
@@ -120,6 +121,19 @@ func main() {
 	code := run(t, s, sess)
 	t.Close()
 	os.Exit(code)
+}
+
+// serveCounter: the byte counter of the -serve server that runs this
+// session on a pty (nil: none, the bytes are counted on the line here)
+var serveCounter byteCounter
+
+// callCounter: the counter of the call's bytes: the server's, else the
+// bytes that go through t
+func callCounter(t *term.Term) byteCounter {
+	if serveCounter != nil {
+		return serveCounter
+	}
+	return termCounter(t)
 }
 
 // terminated: SIGTERM or SIGHUP came
@@ -275,8 +289,10 @@ func run(t *term.Term, s *settings, sess *session) int {
 		t.Write("\r\nYou have used your time for today.  Call again tomorrow.\r\n")
 		return 0
 	}
-	setAtExit(lim.done)
+	sess.stats = newCallStats(s.limits.stateDir, sess, callCounter(t), serveCounter != nil, sess.Connected, "login")
+	setAtExit(func() { lim.done(); sess.stats.done() })
 	defer lim.done()
+	defer sess.stats.done()
 	if s.hasCallers() {
 		if err := recordCaller(s.limits.stateDir, sess, time.Now()); err != nil {
 			logf("callers: %v", err)

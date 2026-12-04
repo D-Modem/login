@@ -92,6 +92,7 @@ type pppAuth struct {
 	fails int
 	lim   *limiter      // set by the login
 	login chan struct{} // closed by the login
+	stats *callStats    // the call's statistics, recorded at the end
 }
 
 // startPPPAuth: the socket, in a directory of its own
@@ -199,7 +200,8 @@ func (a *pppAuth) answer(conn net.Conn) {
 		return
 	}
 	a.lim = lim
-	setAtExit(lim.done)
+	st := a.stats
+	setAtExit(func() { lim.done(); st.done() })
 	if s.hasCallers() {
 		if err := recordCaller(s.limits.stateDir, sess, time.Now()); err != nil {
 			logf("callers: %v", err)
@@ -252,6 +254,13 @@ func autoPPP(t *term.Term, s *settings, sess *session) int {
 	cmd.Env = env
 	before := t.SetMode("raw")
 	defer t.RestoreMode(before)
+	// the call's statistics: the prompt in login, then pppd in ppp (its
+	// bytes counted only by a -serve server); kept once a user logs in
+	st := newCallStats(s.limits.stateDir, sess, callCounter(t), serveCounter != nil, sess.Connected, "login")
+	a.mu.Lock()
+	a.stats = st
+	a.mu.Unlock()
+	st.begin("ppp", serveCounter != nil)
 	if err := cmd.Start(); err != nil {
 		logf("autoppp: %v", err)
 		return 1
@@ -287,6 +296,7 @@ func autoPPP(t *term.Term, s *settings, sess *session) int {
 	a.mu.Unlock()
 	if lim != nil {
 		lim.done()
+		st.done()
 		logf("logout user=%s: PPP ended (%v)", sess.User, describe(err))
 	} else {
 		logf("PPP ended without a login (%v) %v", describe(err), sess)

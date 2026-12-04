@@ -103,7 +103,11 @@ same to its server:
 
 1. The line of the session goes to the server with the header.
 2. The menu waits.
-3. When the server closes the connection, the line comes back to the
+3. Before the server closes the connection, it can send the bytes of
+   the session (`BYTES_FROM_CALLER=n` and `BYTES_TO_CALLER=n` lines). The
+   menu adds them to the call statistics (refer to
+   [statistics.md](statistics.md)).
+4. When the server closes the connection, the line comes back to the
    menu. `after = menu` shows the menu again.
 
 The `[listen]` of the BBS with `handoff = yes` accepts the line. Bytes

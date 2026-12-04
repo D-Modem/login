@@ -23,6 +23,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,11 +121,14 @@ func sendWithFD(conn *net.UnixConn, b []byte, fd int) error {
 
 // runHandoff: the caller's line (the session's terminal) to the item's
 // server on its unix socket, with the session header, until the server
-// gives it back (closes the connection) or the deadline takes it away
-func runHandoff(t *term.Term, it *menuItem, s *session, deadline time.Time) error {
+// gives it back (closes the connection) or the deadline takes it away.
+// Before it closes the connection, the server can tell the bytes of the
+// session: BYTES_FROM_CALLER=n and BYTES_TO_CALLER=n lines (the BBS does);
+// told is whether it did.
+func runHandoff(t *term.Term, it *menuItem, s *session, deadline time.Time) (in, out int64, told bool, err error) {
 	c, err := net.DialTimeout("unix", it.path, it.timeout)
 	if err != nil {
-		return err
+		return 0, 0, false, err
 	}
 	conn := c.(*net.UnixConn)
 	defer conn.Close()
@@ -141,7 +145,7 @@ func runHandoff(t *term.Term, it *menuItem, s *session, deadline time.Time) erro
 	// menu's again once it is back
 	flags, ferr := unix.FcntlInt(uintptr(t.In), unix.F_GETFL, 0)
 	if err := sendWithFD(conn, b.Bytes(), t.In); err != nil {
-		return err
+		return 0, 0, false, err
 	}
 	defer func() {
 		if ferr == nil {
@@ -149,12 +153,45 @@ func runHandoff(t *term.Term, it *menuItem, s *session, deadline time.Time) erro
 		}
 	}()
 	conn.SetReadDeadline(deadline)
-	// nothing comes but the end
-	// (nothing comes but the end; the line gone meanwhile, the caller
-	// hung up, is the menu's to find on its next read)
-	io.Copy(io.Discard, conn)
+	// nothing comes but the bytes of the session and the end (the line
+	// gone meanwhile, the caller hung up, is the menu's to find on its
+	// next read)
+	in, out, told = readTrailer(conn)
 	if !deadline.IsZero() && !time.Now().Before(deadline) {
-		return errTimeLimit
+		return in, out, told, errTimeLimit
 	}
-	return nil
+	return in, out, told, nil
+}
+
+// trailerMax: the most bytes read of what a server tells at the end of a
+// handoff
+const trailerMax = 1024
+
+// readTrailer: what the server tells before it closes the connection of a
+// handoff, BYTES_FROM_CALLER=n and BYTES_TO_CALLER=n lines (other lines
+// are ignored); told: both came.  Reads until the end of r.
+func readTrailer(r io.Reader) (in, out int64, told bool) {
+	b, _ := io.ReadAll(io.LimitReader(r, trailerMax))
+	io.Copy(io.Discard, r)
+	var gotIn, gotOut bool
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok {
+			continue
+		}
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		if err != nil || n < 0 {
+			continue
+		}
+		switch strings.ToUpper(strings.TrimSpace(k)) {
+		case "BYTES_FROM_CALLER":
+			in, gotIn = n, true
+		case "BYTES_TO_CALLER":
+			out, gotOut = n, true
+		}
+	}
+	if !gotIn || !gotOut {
+		return 0, 0, false
+	}
+	return in, out, true
 }

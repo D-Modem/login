@@ -246,7 +246,7 @@ const menuHelp = "Move the bar with the cursor keys (or the first letter of an i
 // key (programs here; not a server that drew its own screens)
 func pausesAfter(it *menuItem) bool {
 	switch it.mode {
-	case "exec", "passwd", "callers":
+	case "exec", "passwd", "callers", "stats":
 		return true
 	}
 	return false

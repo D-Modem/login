@@ -55,6 +55,8 @@ type session struct {
 	hardware bool
 	// an upstream menu's deadline, from its session header
 	upstreamDeadline time.Time
+	// the call's parts for the user's statistics (nil: none kept)
+	stats *callStats
 
 	groupCache map[string]bool // the backends' group answers, for the call
 }
