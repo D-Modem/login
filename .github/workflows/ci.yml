@@ -16,6 +16,9 @@
 # later one can take a file back.)  A push runs it on main alone (a
 # branch's commits run it as its pull request, not twice), or by hand
 # (workflow_dispatch); a newer push to a pull request cancels its older run.
+#
+# The jobs are in the shared workflows of D-Modem/.github (go.yml,
+# go-downstream.yml). Their headers list the inputs.
 name: CI
 
 on:
@@ -48,96 +51,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    # (a hung test ends here, not at GitHub's 6 hours)
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: libpam's and pppd's headers
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libpam0g-dev ppp-dev
-
-      - name: gofmt
-        run: |
-          out=$(gofmt -l .)
-          [ -z "$out" ] || { echo "::error::not gofmt'd (gofmt -w .):"; echo "$out"; exit 1; }
-
-      - name: go.mod and go.sum tidy
-        run: go mod tidy -diff
-
-      - name: Build (PAM, the pppd plugin)
-        run: make PAM=1 PPPD=1
-
-      - name: go vet
-        run: go vet -tags pam ./...
-
-      - name: Tests (race detector)
-        run: go test -race -tags pam ./...
-
-  oldest:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      GOTOOLCHAIN: local
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.22"
-
-      - name: Build (no PAM, no pppd plugin)
-        run: make PAM=0 PPPD=0
-
-      - name: go vet
-        run: go vet ./...
-
-      - name: Tests
-        run: go test ./...
+  go:
+    uses: D-Modem/.github/.github/workflows/go.yml@main
+    with:
+      packages: libpam0g-dev ppp-dev
+      build: make PAM=1 PPPD=1
+      vet: go vet -tags pam ./...
+      test: go test -race -tags pam ./...
+      oldest-go: "1.22"
+      oldest-build: make PAM=0 PPPD=0
 
   bbs:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      GOPRIVATE: github.com/D-Modem/*
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          path: login
-
-      - uses: actions/checkout@v6
-        with:
-          repository: D-Modem/bbs
-          path: bbs
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: bbs/go.mod
-          cache-dependency-path: |
-            bbs/go.sum
-            login/go.sum
-
-      - name: bbs against this login
-        working-directory: bbs
-        run: |
-          go mod edit -replace github.com/D-Modem/login=../login
-          go mod tidy
-
-      - name: Build
-        working-directory: bbs
-        run: go build ./...
-
-      - name: go vet
-        working-directory: bbs
-        run: go vet ./...
-
-      - name: Tests
-        working-directory: bbs
-        run: go test ./...
+    uses: D-Modem/.github/.github/workflows/go-downstream.yml@main
+    with:
+      module: github.com/D-Modem/login
