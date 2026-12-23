@@ -4,7 +4,7 @@
 # and the tests with the race detector.
 #
 # oldest: the same without PAM or pppd's headers (PAM=0 PPPD=0), on
-# go.mod's go line (Go 1.22, the oldest it promises; GOTOOLCHAIN=local so
+# go.mod's go line (Go 1.26, the oldest it promises; GOTOOLCHAIN=local so
 # go.mod's toolchain line doesn't switch it to a newer one).
 #
 # bbs: bbs's main built, vetted and tested against this checkout of login
@@ -58,7 +58,7 @@ jobs:
       build: make PAM=1 PPPD=1
       vet: go vet -tags pam ./...
       test: go test -race -tags pam ./...
-      oldest-go: "1.22"
+      oldest-go: "1.26"
       oldest-build: make PAM=0 PPPD=0
 
   bbs:
