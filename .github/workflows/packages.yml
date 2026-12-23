@@ -37,9 +37,8 @@ jobs:
   apk:
     permissions:
       contents: write
-    uses: D-Modem/.github/.github/workflows/apk.yml@claude/apk-workflow-1798060752
+    uses: D-Modem/.github/.github/workflows/apk.yml@main
     with:
-      tools-ref: claude/apk-workflow-1798060752
       repo: login
       programs: dmodem-login=./cmd/dmodem-login
       files: >-
