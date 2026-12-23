@@ -19,7 +19,7 @@ jobs:
   site:
     uses: D-Modem/brand/.github/workflows/site.yml@main
     with:
-      go-version: "1.26"
+      go-version: "1.27"
       prepare: |
         go run ./tools/confref
         git diff --exit-code docs/reference.md || { echo "::error::docs/reference.md is out of date: go run ./tools/confref"; exit 1; }

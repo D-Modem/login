@@ -1,7 +1,7 @@
 # Building
 
 
-You must have Go 1.25 or later. Use these commands:
+You must have Go 1.26 or later. Use these commands:
 
 ```
 make                    # or: go build ./cmd/dmodem-login (-tags pam for PAM)

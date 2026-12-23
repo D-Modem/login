@@ -40,7 +40,7 @@ dmodem-ari or app_dmodem. Refer to
 [docs/freepbx.md](https://github.com/D-Modem/D-Modem/blob/main/docs/freepbx.md)
 of D-Modem.
 
-1. **Build dmodem-login.** It must have Go 1.25 or later. Debian 12
+1. **Build dmodem-login.** It must have Go 1.26 or later. Debian 12
    (FreePBX 17) has Go 1.19. Thus, build dmodem-login on a different
    machine, or install Go from go.dev. This configuration does not use
    PAM. Thus you can copy a static build to any x86-64 Linux:
