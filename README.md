@@ -53,7 +53,7 @@ dmodem-login was modemmenu before. For an old installation, refer to
 
 ## Quick start
 
-You must have Go 1.22 or later. Do these steps:
+You must have Go 1.25 or later. Do these steps:
 
 ```
 make                                                    # with PAM when libpam's headers are there

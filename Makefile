@@ -1,4 +1,4 @@
-# dmodem-login: the login and menu of a dial-up line (Go 1.22 or later)
+# dmodem-login: the login and menu of a dial-up line (Go 1.25 or later)
 #
 #   make                 build, with PAM when libpam's headers are there,
 #                        and the pppd plugin when pppd's are (ppp-dev)
