@@ -1,0 +1,61 @@
+# The Alpine packages dmodem-login and dmodem-login-openrc, for D-PBX and
+# other Alpine systems (docs/packages.md). The shared workflow apk.yml of
+# D-Modem/.github builds them for x86_64, x86, aarch64 and armv7 from
+# packaging/alpine, and installs them on each supported Alpine branch.
+#
+# - A pull request that changes the program or the packaging builds and
+#   tests the packages with a throwaway key. It publishes nothing.
+# - A push to main and "Run workflow" also sign the packages with
+#   APK_BUILD_PRIVATE_KEY and publish them on
+#   https://d-modem.github.io/login/<branch>/login/. Then the site
+#   (pages.yml) deploys again with them.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - '**'
+      - '!docs/**'
+      - '!**.md'
+      - '!LICENSE'
+      - '!mkdocs.yml'
+      - '!.github/workflows/pages.yml'
+      - '!.github/workflows/ci.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apk:
+    permissions:
+      contents: write
+    uses: D-Modem/.github/.github/workflows/apk.yml@main
+    with:
+      repo: login
+      programs: dmodem-login=./cmd/dmodem-login
+      files: >-
+        dmodem-login.conf.sample=samples/dmodem-login.conf.sample
+        dmodem-login.users.sample=samples/dmodem-login.users.sample
+      test: |
+        dmodem-login -config /etc/dmodem-login/dmodem-login.conf -check
+        grep -q '^rc_cgroup_settings' /etc/conf.d/dmodem-login
+        test -x /etc/init.d/dmodem-login
+        test "$(stat -c %a /etc/dmodem-login/dmodem-login.users)" = 600
+    secrets: inherit
+
+  site:
+    needs: apk
+    if: needs.apk.outputs.published == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

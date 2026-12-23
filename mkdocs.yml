@@ -13,6 +13,7 @@ extra:
 nav:
   - Home: index.md
   - Running: running.md
+  - Alpine packages: packages.md
   - Building: building.md
   - Configuration: configuration.md
   - Configuration reference: reference.md
