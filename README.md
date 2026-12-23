@@ -64,6 +64,8 @@ dmodem-login -config /etc/asterisk/dmodem-login.conf -setup   # or change it on 
 
 Then configure an `app_dmodem` profile to use dmodem-login ([docs/running.md](docs/running.md)).
 
+On Alpine and D-PBX, install the package `dmodem-login` ([docs/packages.md](docs/packages.md)).
+
 ## Documentation
 
 The documentation is also a website, [d-modem.github.io/login](https://d-modem.github.io/login/). Some reference pages on the website come from the code.

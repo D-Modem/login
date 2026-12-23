@@ -1,0 +1,35 @@
+# Maintainer: D-Modem Authors <321592+Neo-Desktop@users.noreply.github.com>
+#
+# dmodem-login, the login and menu of the dial-up lines, for D-PBX and
+# other Alpine systems. The shared workflow apk.yml of D-Modem/.github
+# (.github/workflows/packages.yml) builds the static Go program without
+# PAM, puts it and the sample files next to this file, and sets PKGVER.
+pkgname=dmodem-login
+pkgver=${PKGVER:-0}
+pkgrel=0
+pkgdesc="Login and menu of dial-up lines, for D-PBX and the D-Modem BBS"
+url="https://github.com/D-Modem/login"
+arch="x86_64 x86 aarch64 armv7"
+license="AGPL-3.0-only"
+subpackages="$pkgname-openrc"
+source="dmodem-login dmodem-login.initd dmodem-login.confd
+	dmodem-login.conf.sample dmodem-login.users.sample"
+builddir="$srcdir"
+# The Go tests run in ci.yml.
+options="!check !strip"
+
+package() {
+	install -Dm755 "$srcdir"/dmodem-login "$pkgdir"/usr/bin/dmodem-login
+	install -Dm755 "$srcdir"/dmodem-login.initd "$pkgdir"/etc/init.d/dmodem-login
+	install -Dm644 "$srcdir"/dmodem-login.confd "$pkgdir"/etc/conf.d/dmodem-login
+	# The settings and the users file, with the paths of this package.
+	# apk keeps the files of the sysop when it updates the package.
+	install -dm755 "$pkgdir"/etc/dmodem-login
+	sed -e 's|/etc/asterisk/|/etc/dmodem-login/|g' \
+		-e 's|/var/lib/asterisk/|/var/lib/dmodem-login/|g' \
+		-e 's|/usr/local/bin/|/usr/bin/|g' \
+		"$srcdir"/dmodem-login.conf.sample > "$pkgdir"/etc/dmodem-login/dmodem-login.conf
+	chmod 640 "$pkgdir"/etc/dmodem-login/dmodem-login.conf
+	install -Dm600 "$srcdir"/dmodem-login.users.sample "$pkgdir"/etc/dmodem-login/dmodem-login.users
+	install -dm700 "$pkgdir"/var/lib/dmodem-login
+}

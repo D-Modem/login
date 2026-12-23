@@ -2,19 +2,22 @@
 # with brand's shared theme and workflow (brand's docs/sites.md).  A pull
 # request builds it, main deploys it.  It fails if docs/reference.md isn't
 # what samples/dmodem-login.conf.sample makes now (go run ./tools/confref).
+# The site also serves the apk repository of the gh-pages branch, which
+# packages.yml publishes. packages.yml calls this workflow after it publishes.
 name: Pages
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   site:
     uses: D-Modem/brand/.github/workflows/site.yml@main
@@ -23,3 +26,5 @@ jobs:
       prepare: |
         go run ./tools/confref
         git diff --exit-code docs/reference.md || { echo "::error::docs/reference.md is out of date: go run ./tools/confref"; exit 1; }
+        # The apk repository (packages.yml), if it is published.
+        if git fetch --quiet --depth=1 origin gh-pages; then git archive FETCH_HEAD | tar -x -C docs; fi
