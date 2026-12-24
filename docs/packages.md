@@ -47,13 +47,8 @@ The workflow does these steps:
    packages. Then `dmodem-login -check` reads the packaged settings.
 4. On `main`, the workflow signs the packages and the indexes with the
    secret `APK_BUILD_PRIVATE_KEY`. It puts them in the `gh-pages`
-   branch. Then the site deploys again with them, at
-   `https://d-modem.github.io/login/<branch>/login/<arch>/`. Each arch
+   branch. Then the shared repository of the suite gets them. Each arch
    keeps 3 versions of each package.
-
-The shared repository collects the new packages every 30 minutes. The
-repository of this project, `https://d-modem.github.io/login/<branch>/login/`,
-also stays available.
 
 A pull request that changes the program or the packaging builds and
 tests the packages with a throwaway key. It publishes nothing.
