@@ -6,9 +6,9 @@
 # - A pull request that changes the program or the packaging builds and
 #   tests the packages with a throwaway key. It publishes nothing.
 # - A push to main and "Run workflow" also sign the packages with
-#   APK_BUILD_PRIVATE_KEY and publish them on
-#   https://d-modem.github.io/login/<branch>/login/. Then the site
-#   (pages.yml) deploys again with them.
+#   APK_BUILD_PRIVATE_KEY and store them in the gh-pages branch. Then the
+#   shared repository of the suite, https://d-modem.github.io/apk/, gets
+#   them (DMODEM_BUMP_TOKEN starts it).
 name: Packages
 
 on:
@@ -50,12 +50,3 @@ jobs:
         test -x /etc/init.d/dmodem-login
         test "$(stat -c %a /etc/dmodem-login/dmodem-login.users)" = 600
     secrets: inherit
-
-  site:
-    needs: apk
-    if: needs.apk.outputs.published == 'true'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
