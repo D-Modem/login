@@ -15,6 +15,6 @@
 - [Security notes](security.md).
 - [Tests](testing.md).
 - [The rename from modemmenu](rename.md): the new names, and what to change on an old installation.
-- [Documentation style](STYLE.md): the rules for ASD-STE100 Simplified Technical English.
+- [Documentation style](STYLE.md): the rules for Simplified Technical English.
 
 The samples: [dmodem-login.conf.sample](../samples/dmodem-login.conf.sample), [dmodem-login.users.sample](../samples/dmodem-login.users.sample), [dmodem-login.pam.sample](../samples/dmodem-login.pam.sample), [dmodem-login.service.sample](../samples/dmodem-login.service.sample), [dmodem-login-authd.service.sample](../samples/dmodem-login-authd.service.sample), [dmodem-login-ldapd.service.sample](../samples/dmodem-login-ldapd.service.sample).
